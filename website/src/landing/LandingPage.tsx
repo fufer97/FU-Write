@@ -1,6 +1,6 @@
 import React from 'react';
 import { Download, Feather, Moon, Play, Sun } from 'lucide-react';
-import { HeroInteractiveStage } from './HeroInteractiveStage';
+import coverImage from '../assets/fuwrite-cover.jpg';
 import { GITHUB_RELEASES_URL } from '../demo/GuidedDirectorOverlay';
 
 interface LandingPageProps {
@@ -11,10 +11,7 @@ interface LandingPageProps {
 
 /**
  * Single-screen modern cool-white gallery landing page.
- * Strictly follows unslop & user UI discipline:
- * - Zero nav links, zero duplicate GitHub/Preview buttons
- * - Zero eyebrow badges above headline, zero footnotes below buttons
- * - Generous open canvas, quiet chrome, 2 actions, 1 clean product visual
+ * Quiet header, centered headline & subtitle, 2 actions, real FuWrite desktop screenshot.
  */
 export const LandingPage: React.FC<LandingPageProps> = ({
   theme,
@@ -26,7 +23,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       className="flex min-h-screen flex-col transition-colors"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
-      {/* Ultra-quiet header: brand left, single theme icon right */}
+      {/* Quiet top bar: brand mark left, theme toggle right */}
       <header className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between px-6 sm:px-10">
         <a
           href="#/"
@@ -53,21 +50,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       {/* Single-Screen Gallery Composition */}
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center px-6 pb-10 pt-8 sm:px-10 sm:pb-12 sm:pt-10">
-        {/* Upper Half: Centered, Calm, Minimal Typography + Exactly 2 Buttons */}
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center px-6 pb-10 pt-6 sm:px-10 sm:pb-12 sm:pt-8">
         <div className="gallery-reveal mx-auto max-w-2xl text-center">
           <h1
             className="text-4xl font-medium tracking-[-0.025em] sm:text-[52px] sm:leading-[1.15]"
             style={{ color: 'var(--text-primary)' }}
           >
-            碎片成文，还是你的口吻
+            灵感碎光，落笔成章
           </h1>
 
           <p
             className="mt-4 text-[15px] font-normal sm:text-base"
             style={{ color: 'var(--text-secondary)' }}
           >
-            macOS 本地副驾驶写作工具
+            将零散的灵感碎片，梳理构筑成完整文章
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -101,9 +97,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
 
-        {/* Lower Half: Rising Ultra-Clean FuWrite Product Slice */}
-        <div className="mt-12 sm:mt-14">
-          <HeroInteractiveStage onOpenDemo={onOpenDemo} />
+        {/* Real FuWrite Desktop Screenshot — framed cleanly with no duplicate chrome */}
+        <div className="mt-10 sm:mt-12">
+          <div
+            className="gallery-reveal mx-auto w-full max-w-[1060px] overflow-hidden rounded-2xl border"
+            style={{
+              animationDelay: '60ms',
+              backgroundColor: 'var(--bg-window)',
+              borderColor: 'var(--border-hairline)',
+              boxShadow: 'var(--shadow-float)',
+            }}
+          >
+            <img
+              src={coverImage}
+              alt="FuWrite macOS 应用界面预览"
+              className="block h-auto w-full select-none"
+              draggable={false}
+            />
+          </div>
         </div>
       </main>
     </div>
