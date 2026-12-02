@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "scope": "product",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F001-local-foundation-and-settings/spec.md",
+    "docs/specs/F002-capture-workspace-and-inbox/spec.md",
+    "docs/specs/F003-canvas-manual-graph/spec.md",
+    "docs/specs/F004-ai-linking-and-confirmation/spec.md",
+    "docs/specs/F005-article-synthesis-and-cache/spec.md",
+    "docs/specs/F006-spotlight-refine-dualview-export/spec.md",
+    "docs/specs/F007-interviewer-gap-and-long-split/spec.md"
+  ],
+  "product_contracts": [
+    "PSC-001",
+    "PSC-002",
+    "PSC-003",
+    "PSC-004",
+    "PSC-005",
+    "PSC-006",
+    "PSC-007",
+    "PSC-008",
+    "PSC-009",
+    "PSC-010",
+    "PSC-011"
+  ],
+  "cases": [
+    {
+      "id": "EV-PRODUCT-001",
+      "title": "G1 全链路纯本地离线与不可逆防呆门槛",
+      "given": "完全离线且未配 Key 的全新本地环境",
+      "when": "运行 F001~F003 Rust 与前端自动化回归测试",
+      "expected": [
+        "冷启动、暂存区双向拖放、手连实线、拓扑阅读序与 ⌘Z 撤销 100% 离线通过且 0 后台联网"
+      ],
+      "source_ac": ["AC-F001-001", "AC-F002-005", "AC-F003-003"],
+      "source_psc": ["PSC-001", "PSC-002", "PSC-003", "PSC-004", "PSC-008", "PSC-009"],
+      "check_ref": "full-rust-suite"
+    },
+    {
+      "id": "EV-PRODUCT-002",
+      "title": "G2/G3 AI 关联确认、防漂移成文、3 档缓存与纯净出口门槛",
+      "given": "本地 Mock HTTP Server 与真实 Rust/前端测试套件",
+      "when": "执行 F004~F007 关联守卫、LCS Diff、85% 熔断、20 版 FIFO 与纯净导出断言",
+      "expected": [
+        "实线与原话 100% 锁定，原话色 100% 源自作者，导出 .md 零内部标记残留"
+      ],
+      "source_ac": ["AC-F004-002", "AC-F005-003", "AC-F006-005", "AC-F007-002"],
+      "source_psc": ["PSC-005", "PSC-006", "PSC-007", "PSC-010"],
+      "check_ref": "full-rust-suite"
+    },
+    {
+      "id": "EV-PRODUCT-003",
+      "title": "G4 安全隔离、视觉双模防退化与前端打包构建门槛",
+      "given": "完整前后端工程",
+      "when": "运行前端全量 Vitest 套件与 TypeScript + Vite 生产构建",
+      "expected": [
+        "双模一键切换、固定 240/540 宽、零 Demo 标签与单槽续跑全部通过"
+      ],
+      "source_ac": ["AC-F001-004", "AC-F001-006", "AC-F005-001", "AC-F006-001"],
+      "source_psc": ["PSC-008", "PSC-009", "PSC-010", "PSC-011"],
+      "check_ref": "full-frontend-suite"
+    }
+  ],
+  "checks": [
+    {
+      "id": "full-rust-suite",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml"],
+      "inputs": ["backend/Cargo.toml", "backend/src/tests.rs"]
+    },
+    {
+      "id": "full-frontend-suite",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/package.json", "frontend/src/test/fuwrite.test.tsx", "THIRD_PARTY_LICENSES.md"]
+    }
+  ]
+}

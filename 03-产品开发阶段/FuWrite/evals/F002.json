@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "scope": "F002",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F002-capture-workspace-and-inbox/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F002-001",
+      "title": "速记输入校验（空正文/5000字/10标签）与 macOS 小毛笔 Tray 配置",
+      "given": "离线环境下的速记写入服务与独立速记窗",
+      "when": "提交空正文、5001 字、11 标签与有效灵感",
+      "expected": [
+        "精准拦截 ERR-WK-001/005/006",
+        "有效灵感落库 CP-* 且 0 网络请求"
+      ],
+      "source_ac": ["AC-F002-001"],
+      "source_psc": ["PSC-001", "PSC-007", "PSC-008", "PSC-010", "PSC-011"],
+      "check_ref": "rust-f002-workspace"
+    },
+    {
+      "id": "EV-F002-002",
+      "title": "冷启动默认进入自由暂存区与活跃主题拖拽排序持久化",
+      "given": "多活跃主题的工作区",
+      "when": "冷启动加载并调整活跃主题排序",
+      "expected": [
+        "默认选中 TP-INBOX，且 TP-INBOX 永占第 1 位",
+        "reorder_topics 持久化 Topic.sort_order"
+      ],
+      "source_ac": ["AC-F002-002"],
+      "source_psc": ["PSC-001", "PSC-002", "PSC-007"],
+      "check_ref": "rust-f002-workspace"
+    },
+    {
+      "id": "EV-F002-003",
+      "title": "TP-INBOX 不可删/归档、归档只读保护与 30 天废纸篓恢复/彻底删除",
+      "given": "内置 TP-INBOX 与已归档/软删除主题与胶囊",
+      "when": "尝试删除/归档 TP-INBOX、写入归档主题、恢复原主题已删的胶囊、彻底删除后新建",
+      "expected": [
+        "拦截 ERR-WK-002 与 ERR-WK-003",
+        "原主题已删的胶囊恢复自动回落 TP-INBOX，彻底删除编码永不复用"
+      ],
+      "source_ac": ["AC-F002-003"],
+      "source_psc": ["PSC-002", "PSC-003", "PSC-004"],
+      "check_ref": "rust-f002-workspace"
+    },
+    {
+      "id": "EV-F002-004",
+      "title": "批量新建主题、纯本地 0 API 相关匹配与复制副本独立性",
+      "given": "跨题材（咖啡/徒步）暂存胶囊与活跃主题",
+      "when": "执行纯本地匹配打分、0 选中批量建主题拦截与复制副本",
+      "expected": [
+        "通用本地匹配 0 网络调用且跨题材精准区分",
+        "0 选中拦 ERR-WK-004，复制副本生成独立 CP-* 并保留 origin_capsule_id"
+      ],
+      "source_ac": ["AC-F002-004"],
+      "source_psc": ["PSC-003", "PSC-007", "PSC-008"],
+      "check_ref": "vitest-f002-local-match"
+    },
+    {
+      "id": "EV-F002-005",
+      "title": "画布胶囊反向拖回暂存区原子解绑与 ⌘Z 原位复原",
+      "given": "位于 (360, 220) 且挂有实线 LK 与 OPEN 缺口的胶囊",
+      "when": "移回 TP-INBOX 后执行 UndoMoveCapsule",
+      "expected": [
+        "移动瞬间 LK 置 DISCONNECTED、GapMark 置 DISMISSED",
+        "撤销后精确回到 (360, 220) 且实线 LK 恢复 CONFIRMED"
+      ],
+      "source_ac": ["AC-F002-005"],
+      "source_psc": ["PSC-004", "PSC-007"],
+      "check_ref": "rust-f002-workspace"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f002-workspace",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f002_workspace_inbox_guards_reorder_move_cascade_and_undo"],
+      "inputs": ["backend/src/storage/workspace.rs", "backend/src/storage/undo.rs", "backend/src/macos/mod.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f002-local-match",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/utils/localMatch.ts", "frontend/src/components/InboxDrawer.tsx", "frontend/src/components/InboxCanvas.tsx", "frontend/src/test/fuwrite.test.tsx"]
+    }
+  ]
+}

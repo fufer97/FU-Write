@@ -1,0 +1,52 @@
+# macOS & Editor junk
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Secrets, local databases & encrypted vaults (NEVER commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.vault.enc
+.vault.key
+.vault.*.tmp
+
+# Release binaries & install images (distributed via GitHub Releases)
+*.dmg
+*.app/
+
+# Frontend dependencies & build outputs
+**/node_modules/
+**/dist/
+**/build/
+**/.vite/
+**/.cache/
+*.tsbuildinfo
+
+# Rust / Cargo build outputs
+**/target/
+
+# Python caches
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Logs & temp files
+*.log
+npm-debug.log*
+.tmp/

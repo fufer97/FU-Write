@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "scope": "F003",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F003-canvas-manual-graph/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F003-001",
+      "title": "离线双击同心圆角贴卡与坐标持久化",
+      "given": "离线活跃主题画布",
+      "when": "创建并编辑同心圆角胶囊卡片并更新坐标",
+      "expected": [
+        "胶囊内容、标签与坐标持久化落盘",
+        "外 20px / 内 12px 同心圆角无直角焦点框"
+      ],
+      "source_ac": ["AC-F003-001"],
+      "source_psc": ["PSC-001", "PSC-009", "PSC-011"],
+      "check_ref": "rust-f003-canvas"
+    },
+    {
+      "id": "EV-F003-002",
+      "title": "手连实线、自环/重边拦截、末项自定义词与调换方向",
+      "given": "活跃主题内的多张胶囊卡片",
+      "when": "测试自环、同向重复、反向冲突、自定义 1~12 字关系词与调换方向",
+      "expected": [
+        "精准拦截 ERR-CV-005/006/008",
+        "自定义词不污染预设关系词表"
+      ],
+      "source_ac": ["AC-F003-002"],
+      "source_psc": ["PSC-002", "PSC-003", "PSC-007"],
+      "check_ref": "rust-f003-canvas"
+    },
+    {
+      "id": "EV-F003-003",
+      "title": "拓扑推荐阅读序号与确定性图谱指纹（含双向环路与孤立卡排除）",
+      "given": "含双向环路 A<->B 与孤立备选卡的画布",
+      "when": "在前后端分别计算参与集合、阅读序号与 graph_fingerprint",
+      "expected": [
+        "双向环路稳定破环不死循环，仅连实线胶囊显示序号并计入指纹",
+        "修改孤立备选卡不改变 graph_fingerprint"
+      ],
+      "source_ac": ["AC-F003-003"],
+      "source_psc": ["PSC-005"],
+      "check_ref": "vitest-f003-graph"
+    },
+    {
+      "id": "EV-F003-004",
+      "title": "连线断开/撤销与归档/暂存区能力隔离",
+      "given": "活跃主题实线、归档主题与 TP-INBOX",
+      "when": "断开连线后撤销，并尝试在 TP-INBOX 建连线",
+      "expected": [
+        "TP-INBOX 拦截 ERR-CV-012",
+        "断开与调换方向均可撤销还原"
+      ],
+      "source_ac": ["AC-F003-004"],
+      "source_psc": ["PSC-002", "PSC-004"],
+      "check_ref": "rust-f003-canvas"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f003-canvas",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f003_manual_links_guards_cycles_and_deterministic_fingerprint"],
+      "inputs": ["backend/src/storage/link.rs", "backend/src/storage/graph.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f003-graph",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/utils/graph.ts", "frontend/src/components/LinkLayer.tsx", "frontend/src/test/fuwrite.test.tsx"]
+    }
+  ]
+}

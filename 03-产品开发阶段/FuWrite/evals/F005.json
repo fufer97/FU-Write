@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "scope": "F005",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F005-article-synthesis-and-cache/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F005-001",
+      "title": "成文门槛显隐、固定 240px↔540px 双态切换与光脉动效",
+      "given": "含 2 张连实线胶囊与未确认虚线的活跃主题",
+      "when": "检查「生成文章」显隐与成文工作台展开/缩小双态宽度",
+      "expected": [
+        "工作台严格锁定 540px 与 240px 双态，无自由拖动分隔条",
+        "存在未确认虚线时提供双分支确认选项"
+      ],
+      "source_ac": ["AC-F005-001"],
+      "source_psc": ["PSC-002", "PSC-007", "PSC-011"],
+      "check_ref": "vitest-f005-workbench"
+    },
+    {
+      "id": "EV-F005-002",
+      "title": "仅连实线参与指纹与 3 档本地缓存 0 费用秒切",
+      "given": "已落盘 StyleCacheEntry 的成文主题",
+      "when": "查询同指纹本地缓存并修改孤立备选卡",
+      "expected": [
+        "同指纹命中缓存 0 API 消耗且不增垃圾快照",
+        "修改孤立备选卡不改变 graph_fingerprint"
+      ],
+      "source_ac": ["AC-F005-002"],
+      "source_psc": ["PSC-005"],
+      "check_ref": "rust-f005-synth"
+    },
+    {
+      "id": "EV-F005-003",
+      "title": "oil-tone + VibeHub 去 AI 味、纯 Markdown 标点宽容归因、4-gram Pass 2 防线与 CONCAT_ONLY 75% 熔断",
+      "given": "注入标点微调、CONCAT_ONLY 吞字、Pass 2 过改与单小节异常的 Mock HTTP 载荷",
+      "when": "执行分档 Prompt 装配、attribute_markdown_to_spans、compute_4gram_overlap 与 run_article_synthesis_pipeline",
+      "expected": [
+        "三档输出纯 Markdown 并挂载 oil-tone + 本地口吻锚点与 34 条正则 scan_ai_flavor_hints",
+        "标点宽容归因精准标色；Pass 2 4-gram <0.58 自动回退初稿；CONCAT_ONLY <75% 重试并熔断为 100% 原话本地串联"
+      ],
+      "source_ac": ["AC-F005-003"],
+      "source_psc": ["PSC-003", "PSC-006"],
+      "check_ref": "rust-f005-synth"
+    },
+    {
+      "id": "EV-F005-004",
+      "title": "最小上下文隔离、并发防重入、超时真实报错与归档只读",
+      "given": "仅含参与成文胶囊的最小上下文与并发锁",
+      "when": "验证网络超时/并发抢锁/归档只读门禁",
+      "expected": [
+        "绝不混入其他主题或孤立备选卡",
+        "真实故障报错释锁且 100% 保留原稿"
+      ],
+      "source_ac": ["AC-F005-004"],
+      "source_psc": ["PSC-008", "PSC-009"],
+      "check_ref": "rust-f005-synth"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f005-synth",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f005_humanizer_diff_guard_and_concat_85_circuit_breaker"],
+      "inputs": ["backend/src/ai/humanizer_core.rs", "backend/src/ai/diff_guard.rs", "backend/src/ai/article_ai.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f005-workbench",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/components/ArticleWorkbench.tsx", "frontend/src/test/fuwrite.test.tsx"]
+    }
+  ]
+}

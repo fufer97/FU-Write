@@ -1,0 +1,4 @@
+interface:
+  display_name: "业务数据预处理与选型"
+  short_description: "读取文件与本地环境，交互选择解析、清洗和事实抽取的合适方案"
+  default_prompt: "使用 $prepare-business-data 检查指定数据目录和本地环境，结合在线 API 与本地部署偏好推荐处理方案。"

@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "scope": "F001",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F001-local-foundation-and-settings/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F001-001",
+      "title": "冷启动零联网初始化、不可变编码与 30 天废纸篓静默清理",
+      "given": "空本地数据目录启动并预埋已过期废纸篓条目",
+      "when": "执行冷启动初始化与过期废纸篓清理，随后再次创建新实体",
+      "expected": [
+        "幂等创建 TP-INBOX、RW-SYS-01..06 与 3 张默认模型卡元数据，零演示主题",
+        "过期废纸篓条目物理清理为 PURGED，写入 1 条 TRASH_AUTO_PURGED 审计日志，编码不复用"
+      ],
+      "source_ac": ["AC-F001-001"],
+      "source_psc": ["PSC-001", "PSC-008", "PSC-010"],
+      "check_ref": "rust-f001-storage"
+    },
+    {
+      "id": "EV-F001-002",
+      "title": "多 Key 卡片隔离存储、恢复默认预设与 SQLite/日志零明文",
+      "given": "预设 DeepSeek/MiMo/GLM 卡片与新增自定义卡片",
+      "when": "保存多卡密钥、切换激活、删卡并恢复默认预设、扫描原始 SQLite 字节与审计日志",
+      "expected": [
+        "各卡 Key 独立存于 Keychain 且激活卡同步镜像 iw.byok.default",
+        "恢复默认预设无损补回缺失默认卡；SQLite 与日志零明文密钥与 Authorization 头"
+      ],
+      "source_ac": ["AC-F001-002"],
+      "source_psc": ["PSC-001", "PSC-008", "PSC-009"],
+      "check_ref": "rust-f001-security"
+    },
+    {
+      "id": "EV-F001-003",
+      "title": "5 态连通状态机、30s 硬超时与 Keychain 拒授保护",
+      "given": "本地 Mock HTTP Server 分别模拟 200/401/404/慢响应超时及 Keychain 拒授替身",
+      "when": "发起最小探针测连通与拒授写入",
+      "expected": [
+        "准确映射 CONNECTED/AUTH_FAILED(ERR-ST-003)/UNREACHABLE(ERR-ST-004/005)",
+        "Keychain 拒授抛 ERR-ST-007 且磁盘零明文"
+      ],
+      "source_ac": ["AC-F001-003"],
+      "source_psc": ["PSC-002", "PSC-008", "PSC-009"],
+      "check_ref": "rust-f001-probe"
+    },
+    {
+      "id": "EV-F001-004",
+      "title": "就地 3 行配置浮层快捷药丸与单槽 PendingAITask 续跑/关闭清空",
+      "given": "UNCONFIGURED 态触发 AI 动作命中 ERR-CV-001",
+      "when": "先关闭浮层验证槽位清空，再点 MiMo 药丸填 Key 测通",
+      "expected": [
+        "关闭浮层后挂起回调 0 次执行",
+        "点 MiMo 药丸自动填地址模型，测通后自动续跑挂起任务 1 次"
+      ],
+      "source_ac": ["AC-F001-004"],
+      "source_psc": ["PSC-002", "PSC-009", "PSC-011"],
+      "check_ref": "vitest-f001-ui"
+    },
+    {
+      "id": "EV-F001-005",
+      "title": "预设关系词库 1~30 条边界、去重、重排与恢复默认 6 词",
+      "given": "初始化内置 6 词的本地库",
+      "when": "验证空词/超 12 字/重名/31 条/末条禁删、拖拽重排与恢复默认",
+      "expected": [
+        "精准拦截 ERR-ST-008~011",
+        "恢复默认精确还原 RW-SYS-01..06"
+      ],
+      "source_ac": ["AC-F001-005"],
+      "source_psc": ["PSC-001", "PSC-010"],
+      "check_ref": "rust-f001-relwords"
+    },
+    {
+      "id": "EV-F001-006",
+      "title": "侧栏底部双模一键切换、零 Demo 标签与 MIT 开源声明",
+      "given": "冷启动主窗口并检查 THIRD_PARTY_LICENSES.md",
+      "when": "点击侧栏底部浅/暗切换按钮并校验页面文本",
+      "expected": [
+        "data-theme 在 light/dark 之间即时切换并持久化",
+        "界面零 Demo/Mock/测试版标签且 MIT 许可证文件完备"
+      ],
+      "source_ac": ["AC-F001-006"],
+      "source_psc": ["PSC-010", "PSC-011"],
+      "check_ref": "vitest-f001-ui"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f001-storage",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f001_cold_start_init_id_monotonic_and_expired_trash_purge"],
+      "inputs": ["backend/src/storage/mod.rs", "backend/src/storage/id_gen.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "rust-f001-security",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f001_security_keychain_isolation_denial_and_zero_plaintext"],
+      "inputs": ["backend/src/security/mod.rs", "backend/src/storage/settings.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "rust-f001-probe",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f001_ai_probe_5_states_and_timeout"],
+      "inputs": ["backend/src/ai/mod.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "rust-f001-relwords",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f001_relwords_boundaries_reorder_reset_and_prefs"],
+      "inputs": ["backend/src/storage/settings.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f001-ui",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/components/InPlaceByokOverlay.tsx", "frontend/src/components/WorkspaceSidebar.tsx", "frontend/src/test/fuwrite.test.tsx", "THIRD_PARTY_LICENSES.md"]
+    }
+  ]
+}

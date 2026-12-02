@@ -1,0 +1,4 @@
+interface:
+  display_name: "读取会话上下文"
+  short_description: "回查其他 Codex 会话的沟通、决定与执行记录，并带来源接续当前任务"
+  default_prompt: "使用 $read-session-context 读取指定 Codex 会话，梳理用户沟通、决定变化、实际执行和待办，并保留原文来源。"

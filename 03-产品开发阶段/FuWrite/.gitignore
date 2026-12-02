@@ -1,0 +1,27 @@
+# Build & Cargo artifacts
+backend/target/
+**/target/
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+**/node_modules/
+*.tsbuildinfo
+
+# Local SQLite databases, encrypted vaults & logs
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.vault.enc
+.vault.key
+.vault.*.tmp
+*.log
+
+# macOS & Editor junk
+.DS_Store
+.AppleDouble
+.LSOverride
+*.swp
+*.swo
+.vscode/
+.idea/

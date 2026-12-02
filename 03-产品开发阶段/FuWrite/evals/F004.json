@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "scope": "F004",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F004-ai-linking-and-confirmation/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F004-001",
+      "title": "单主题最小上下文硬隔离与未配 Key 就地续跑",
+      "given": "存在多主题及 TP-INBOX 数据的本地库",
+      "when": "构造 AI 关联请求载荷并校验未配 Key 续跑链路",
+      "expected": [
+        "外发载荷 0 字节包含其他主题或 TP-INBOX 内容",
+        "未配 Key 触发 3 行浮层测通后自动续跑"
+      ],
+      "source_ac": ["AC-F004-001"],
+      "source_psc": ["PSC-008", "PSC-009"],
+      "check_ref": "rust-f004-ai-link"
+    },
+    {
+      "id": "EV-F004-002",
+      "title": "原话、坐标与既有实线锁定及 ERR-CV-011 篡改守卫",
+      "given": "注入企图篡改 raw_content、删除实线与重复实线的恶意模型回包",
+      "when": "经过 parse_and_guard_ai_links 与原地落盘事务",
+      "expected": [
+        "触发 tamper_detected 丢弃全部非法项",
+        "原话、坐标与既有实线 100% 未变，仅合法建议呈虚线"
+      ],
+      "source_ac": ["AC-F004-002"],
+      "source_psc": ["PSC-002", "PSC-003"],
+      "check_ref": "rust-f004-ai-link"
+    },
+    {
+      "id": "EV-F004-003",
+      "title": "实虚转正、全部确认与保护已转正实线的撤销本次关联",
+      "given": "AI 关联生成 2 条虚线，用户手动转正其中 1 条",
+      "when": "点击「撤销本次关联」及后续「全部确认」",
+      "expected": [
+        "撤销本次关联仅撤回未确认虚线，完整保留已转正实线",
+        "全部确认后底部确认浮条归零自动隐藏"
+      ],
+      "source_ac": ["AC-F004-003"],
+      "source_psc": ["PSC-002", "PSC-004", "PSC-007"],
+      "check_ref": "rust-f004-ai-link"
+    },
+    {
+      "id": "EV-F004-004",
+      "title": "按钮按卡片数显隐、主题并发锁 RAII 防重入与超时恢复",
+      "given": "活跃主题并发锁与前端画布按钮门禁",
+      "when": "并发抢锁并释放锁，验证 >=2 张卡才浮现「AI 关联」",
+      "expected": [
+        "并发抢锁精准返回 ERR-CV-007，Drop 离开作用域自动释锁",
+        "前端严格按 PSD-008 显隐按钮"
+      ],
+      "source_ac": ["AC-F004-004"],
+      "source_psc": ["PSC-007", "PSC-009", "PSC-011"],
+      "check_ref": "vitest-f004-ui"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f004-ai-link",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f004_minimal_context_isolation_tamper_guard_and_protective_revert"],
+      "inputs": ["backend/src/ai/context.rs", "backend/src/ai/link_ai.rs", "backend/src/storage/link.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f004-ui",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/components/LogicCanvas.tsx", "frontend/src/components/LinkLayer.tsx", "frontend/src/test/fuwrite.test.tsx"]
+    }
+  ]
+}

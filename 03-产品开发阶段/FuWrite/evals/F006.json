@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "scope": "F006",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F006-spotlight-refine-dualview-export/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F006-001",
+      "title": "毛玻璃聚光灯、极简自然语言微调胶囊与三明治输出清理",
+      "given": "预览态双色正文句段",
+      "when": "单击句段打开底部零遮挡微调胶囊并运行三明治输出清理",
+      "expected": [
+        "无冗余预设形容词药丸，聚焦后按句段类型仅露有用操作键",
+        "三明治协议挂载 Humanizer-zh 标准核并剥离多余引号/标签"
+      ],
+      "source_ac": ["AC-F006-001"],
+      "source_psc": ["PSC-006", "PSC-007", "PSC-011"],
+      "check_ref": "vitest-f006-spotlight"
+    },
+    {
+      "id": "EV-F006-002",
+      "title": "0 延迟用回原词与纯 AI 过渡句删除及 ERR-AR-006 拦截",
+      "given": "纯 AI 过渡句段与原话关联句段",
+      "when": "单击纯 AI 过渡句检查按钮，并校验纯本地回填/删除",
+      "expected": [
+        "纯 AI 过渡句仅显示「删除过渡句」且服务层拦 ERR-AR-006",
+        "用回原词 0 延迟纯本地回填 CP.raw_content"
+      ],
+      "source_ac": ["AC-F006-002"],
+      "source_psc": ["PSC-003", "PSC-006", "PSC-009"],
+      "check_ref": "vitest-f006-spotlight"
+    },
+    {
+      "id": "EV-F006-003",
+      "title": "预览双击内联手改与源码字符级 Diff 归属 USER_EDITED 及乐观锁",
+      "given": "含双色 spans 的成文文档",
+      "when": "源码插入手改句子、执行预览内联手改并提交过期 version",
+      "expected": [
+        "手改区间精确标为 USER_EDITED，未改原句完整保留 USER_RAW 与 source_capsule_id",
+        "过期版本精确拦截 ERR-AR-010"
+      ],
+      "source_ac": ["AC-F006-003"],
+      "source_psc": ["PSC-004", "PSC-006"],
+      "check_ref": "rust-f006-article"
+    },
+    {
+      "id": "EV-F006-004",
+      "title": "单主题 20 版独立 FIFO 淘汰与恢复前 PRE_RESTORE_GUARD 保护",
+      "given": "双主题并向主主题写入 21 版 AV 快照",
+      "when": "核查两主题剩余快照数并恢复旧版本",
+      "expected": [
+        "主主题保留最新 20 版并淘汰第 1 版，另一主题不受串扰",
+        "缺失版本拦 ERR-AR-009，恢复前自动写入 PRE_RESTORE_GUARD 快照"
+      ],
+      "source_ac": ["AC-F006-004"],
+      "source_psc": ["PSC-005"],
+      "check_ref": "rust-f006-article"
+    },
+    {
+      "id": "EV-F006-005",
+      "title": "所见即所得纯净 Markdown 净化断言、文件名清洗与 MIT 声明",
+      "given": "含多空行及非法内部标签（<TARGET>/span_id/CP-*）的测试文本",
+      "when": "执行 purify_markdown、sanitize_export_filename 与落盘写入",
+      "expected": [
+        "折叠多余空行且严厉拦截任何内部标签残留（ERR-AR-008）",
+        "清洗非法路径字符并完整输出干净 .md"
+      ],
+      "source_ac": ["AC-F006-005"],
+      "source_psc": ["PSC-010"],
+      "check_ref": "rust-f006-article"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f006-article",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f006_source_diff_20_fifo_versions_guard_and_pure_export"],
+      "inputs": ["backend/src/storage/article.rs", "backend/src/export/mod.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f006-spotlight",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/components/ArticleWorkbench.tsx", "frontend/src/test/fuwrite.test.tsx", "THIRD_PARTY_LICENSES.md"]
+    }
+  ]
+}

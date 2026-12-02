@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "scope": "F007",
+  "sources": [
+    "docs/specs/product-spec.md",
+    "docs/specs/F007-interviewer-gap-and-long-split/spec.md"
+  ],
+  "cases": [
+    {
+      "id": "EV-F007-001",
+      "title": "独立帮我查漏、多轮采访桥接实线与 5 轮自动收束",
+      "given": "含两卡断层缺口的高亮画布与采访会话",
+      "when": "提交空回答、有效回答及推进至第 5 轮",
+      "expected": [
+        "空回答拦截 ERR-CV-010；有效回答即时贴入新卡并桥接 A->M->B 两条实线、GapMark 置 RESOLVED",
+        "达第 5 轮自动收束 COMPLETED 并保留全部已生成胶囊"
+      ],
+      "source_ac": ["AC-F007-001"],
+      "source_psc": ["PSC-002", "PSC-007", "PSC-010"],
+      "check_ref": "rust-f007-interviewer"
+    },
+    {
+      "id": "EV-F007-002",
+      "title": "长胶囊（>80字）条件式拆解、>=2 条底线、母胶囊原话不变收折与 ⌘Z 撤销",
+      "given": "超过 80 字长胶囊与短胶囊",
+      "when": "测试短胶囊与 <2 草案拦截、确认拆解 3 条子胶囊、核查参与成文排除与撤销",
+      "expected": [
+        "短胶囊与 <2 条草案拦截 ERR-CV-009；前端达 2 条隐藏移除键",
+        "母胶囊 raw_content 字节级不变并收折排除出参与成文集合，撤销后完整还原"
+      ],
+      "source_ac": ["AC-F007-002"],
+      "source_psc": ["PSC-003", "PSC-004", "PSC-010"],
+      "check_ref": "rust-f007-interviewer"
+    },
+    {
+      "id": "EV-F007-003",
+      "title": "最小上下文隔离、并发防重入与前端拆解/折叠原件交互",
+      "given": "SplitPreviewModal、FoldedOriginCard 与画布长短卡",
+      "when": "渲染组件并校验显隐门禁与折叠展开",
+      "expected": [
+        "仅 >80 字长胶囊显拆解入口，折叠原件默认单行可展开核对",
+        "复用单主题最小上下文隔离与 RAII 并发锁"
+      ],
+      "source_ac": ["AC-F007-003"],
+      "source_psc": ["PSC-008", "PSC-009"],
+      "check_ref": "vitest-f007-ui"
+    }
+  ],
+  "checks": [
+    {
+      "id": "rust-f007-interviewer",
+      "method": "command",
+      "argv": ["cargo", "test", "--manifest-path", "backend/Cargo.toml", "f007_gaps_interview_bridge_5_round_cap_and_non_destructive_split"],
+      "inputs": ["backend/src/storage/interviewer.rs", "backend/src/ai/interviewer_ai.rs", "backend/src/tests.rs"]
+    },
+    {
+      "id": "vitest-f007-ui",
+      "method": "command",
+      "argv": ["npm", "--prefix", "frontend", "test"],
+      "inputs": ["frontend/src/components/InterviewAndSplit.tsx", "frontend/src/components/LogicCanvas.tsx", "frontend/src/test/fuwrite.test.tsx"]
+    }
+  ]
+}
