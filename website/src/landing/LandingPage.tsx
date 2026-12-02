@@ -1,6 +1,6 @@
 import React from 'react';
 import { Download, Feather, Moon, Play, Sun } from 'lucide-react';
-import coverImage from '../assets/fuwrite-cover.jpg';
+import coverImage from '../assets/fuwrite-cover.png';
 import { GITHUB_RELEASES_URL } from '../demo/GuidedDirectorOverlay';
 
 interface LandingPageProps {
@@ -24,7 +24,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
       {/* Quiet top bar: brand mark left, theme toggle right */}
-      <header className="mx-auto flex h-16 w-full max-w-[1200px] items-center justify-between px-6 sm:px-10">
+      <header className="mx-auto flex h-14 w-full max-w-[1200px] shrink-0 items-center justify-between px-6 sm:px-10">
         <a
           href="#/"
           className="inline-flex items-center gap-2 text-[15px] font-medium tracking-tight"
@@ -49,29 +49,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         </button>
       </header>
 
-      {/* Single-Screen Gallery Composition */}
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col justify-center px-6 pb-10 pt-6 sm:px-10 sm:pb-12 sm:pt-8">
-        <div className="gallery-reveal mx-auto max-w-2xl text-center">
+      {/* Single-Screen Gallery Composition: fits 100% inside one MacBook viewport with zero clipping */}
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col items-center justify-center px-6 pb-6 pt-3 sm:px-10 sm:pb-8 sm:pt-4">
+        <div className="gallery-reveal mx-auto max-w-2xl shrink-0 text-center">
           <h1
-            className="text-4xl font-medium tracking-[-0.025em] sm:text-[52px] sm:leading-[1.15]"
+            className="text-3xl font-medium tracking-[-0.025em] sm:text-[44px] sm:leading-[1.15]"
             style={{ color: 'var(--text-primary)' }}
           >
             灵感碎光，落笔成章
           </h1>
 
           <p
-            className="mt-4 text-[15px] font-normal sm:text-base"
+            className="mt-2.5 text-sm font-normal sm:text-[15px]"
             style={{ color: 'var(--text-secondary)' }}
           >
             将零散的灵感碎片，梳理构筑成完整文章
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <a
               href={GITHUB_RELEASES_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-opacity hover:opacity-90 active:scale-[0.99]"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-opacity hover:opacity-90 active:scale-[0.99]"
               style={{
                 backgroundColor: 'var(--human-pill-bg)',
                 color: 'var(--human-pill-text)',
@@ -84,7 +84,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={onOpenDemo}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border px-5 text-sm font-medium transition-colors hover:opacity-85 active:scale-[0.99]"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border px-5 text-sm font-medium transition-colors hover:opacity-85 active:scale-[0.99]"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-strong)',
@@ -97,10 +97,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </div>
 
-        {/* Real FuWrite Desktop Screenshot — framed cleanly with no duplicate chrome */}
-        <div className="mt-10 sm:mt-12">
+        {/* Full-frame Retina FuWrite Screenshot — strictly bounded to viewport height so entire app is visible at once */}
+        <div className="mt-6 flex w-full items-center justify-center sm:mt-7">
           <div
-            className="gallery-reveal mx-auto w-full max-w-[1060px] overflow-hidden rounded-2xl border"
+            className="gallery-reveal inline-flex max-h-[min(60vh,580px)] max-w-full overflow-hidden rounded-2xl border"
             style={{
               animationDelay: '60ms',
               backgroundColor: 'var(--bg-window)',
@@ -111,7 +111,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <img
               src={coverImage}
               alt="FuWrite macOS 应用界面预览"
-              className="block h-auto w-full select-none"
+              className="block max-h-[min(60vh,580px)] w-auto max-w-full object-contain select-none"
               draggable={false}
             />
           </div>
