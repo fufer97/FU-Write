@@ -1,11 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import {
-  ArrowLeft,
-  BookOpen,
-  Download,
-  Film,
-  RotateCcw,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Download, RotateCcw } from 'lucide-react';
 import { setIpcInvokerForTest } from '@fuwrite/lib/ipc';
 import { INBOX_TOPIC_ID, useFuWriteStore } from '@fuwrite/store/useFuWriteStore';
 import { ArticleWorkbench } from '@fuwrite/components/ArticleWorkbench';
@@ -16,6 +10,7 @@ import { LogicCanvas } from '@fuwrite/components/LogicCanvas';
 import { SettingsModal } from '@fuwrite/components/SettingsModal';
 import { ToastViewport } from '@fuwrite/components/ToastViewport';
 import { WorkspaceSidebar } from '@fuwrite/components/WorkspaceSidebar';
+import { DEMO_MAIN_TOPIC_ID } from './bookSeed';
 import { demoMockIpc } from './mockIpcEngine';
 import {
   GITHUB_RELEASES_URL,
@@ -43,6 +38,15 @@ const DemoWorkspaceInner: React.FC<{
     open: false,
     forceRegen: false,
   });
+  const initialTopicSelectedRef = useRef(false);
+
+  // Step 1: Land directly on the first canvas「现代 Agent 与 Harness 工程」once loaded
+  useEffect(() => {
+    if (store.state.loaded && !initialTopicSelectedRef.current) {
+      initialTopicSelectedRef.current = true;
+      store.selectTopic(DEMO_MAIN_TOPIC_ID);
+    }
+  }, [store.state.loaded, store]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -65,13 +69,15 @@ const DemoWorkspaceInner: React.FC<{
     const unconfirmed = store.state.links.filter(
       (l) => l.topic_id === activeTopic.topic_id && l.confirm_status === 'AI_SUGGESTED'
     );
-    if (unconfirmed.length > 0) {
+    const existingDoc = store.state.articleDocs.find((d) => d.topic_id === activeTopic.topic_id);
+    const tier = existingDoc?.active_style ?? 'LIGHT_SMOOTH';
+
+    // During Step 7 onboarding, clicking 「生成文章」 smoothly confirms & displays the article directly
+    if (unconfirmed.length > 0 && !directorActive) {
       setBranchPromptState({ open: true, forceRegen });
       return;
     }
-    const existingDoc = store.state.articleDocs.find((d) => d.topic_id === activeTopic.topic_id);
-    const tier = existingDoc?.active_style ?? 'LIGHT_SMOOTH';
-    void store.generateArticle(activeTopic.topic_id, tier, false, forceRegen);
+    void store.generateArticle(activeTopic.topic_id, tier, unconfirmed.length > 0, forceRegen);
   };
 
   const handleConfirmBranchGenerate = (confirmAllFirst: boolean) => {
@@ -88,80 +94,41 @@ const DemoWorkspaceInner: React.FC<{
       className="flex h-screen w-screen flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg-window)', color: 'var(--text-primary)' }}
     >
-      {/* Slim Demo Chrome Header — quiet, functional, zero visual clutter */}
+      {/* Ultra-clean top bar */}
       <header
-        className="flex h-11 shrink-0 items-center justify-between gap-3 border-b px-3.5 text-xs"
+        className="flex h-10 shrink-0 items-center justify-between border-b px-3.5 text-xs"
         style={{
           backgroundColor: 'var(--bg-sidebar)',
           borderColor: 'var(--border-hairline)',
           color: 'var(--text-secondary)',
         }}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onBackToLanding}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-medium transition hover:opacity-80"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            返回宣传页
-          </button>
-          <span className="h-3.5 w-px" style={{ backgroundColor: 'var(--border-strong)' }} />
-          <span className="hidden items-center gap-1.5 truncate sm:inline-flex">
-            <BookOpen className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-            <span>
-              网页交互预览 · 离线模拟版（素材摘自{' '}
-              <a
-                href="https://bojieli.github.io/ai-agent-book/"
-                target="_blank"
-                rel="noreferrer"
-                className="underline decoration-dotted underline-offset-2 hover:opacity-80"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                《深入理解 AI Agent》
-              </a>
-              ）
-            </span>
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={onBackToLanding}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-medium transition-opacity hover:opacity-75"
+          style={{ color: 'var(--text-primary)' }}
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          返回
+        </button>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {!directorActive && (
-            <button
-              type="button"
-              onClick={() => setDirectorActive(true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 font-medium transition hover:opacity-90"
-              style={{
-                borderColor: 'var(--border-strong)',
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <Film className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-              继续引导
-            </button>
-          )}
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onHardReset}
-            title="重置全部演示状态并重新开始新手引导"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 font-medium transition hover:opacity-90"
-            style={{
-              borderColor: 'var(--border-hairline)',
-              backgroundColor: 'var(--bg-surface)',
-              color: 'var(--text-secondary)',
-            }}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-opacity hover:opacity-75"
+            style={{ color: 'var(--text-secondary)' }}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">重置演示</span>
+            重播指引
           </button>
           <a
             href={GITHUB_RELEASES_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition hover:opacity-95"
-            style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-medium transition-opacity hover:opacity-90"
+            style={{ backgroundColor: 'var(--human-pill-bg)', color: 'var(--human-pill-text)' }}
           >
             <Download className="h-3.5 w-3.5" />
             下载 Mac 版
@@ -169,7 +136,7 @@ const DemoWorkspaceInner: React.FC<{
         </div>
       </header>
 
-      {/* Authentic FuWrite Desktop Shell — 100% real latest Mac components */}
+      {/* Authentic FuWrite Desktop Shell */}
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         <WorkspaceSidebar
           store={store}
@@ -214,13 +181,11 @@ const DemoWorkspaceInner: React.FC<{
         <ToastViewport toasts={store.state.toasts} onDismiss={store.dismissToast} />
       </div>
 
-      {/* Dedicated Non-Overlapping Bottom Dock for the Guided Tour Director */}
+      {/* Semi-transparent 4-panel spotlight onboarding overlay */}
       <GuidedDirectorOverlay
         store={store}
         active={directorActive}
         onDismiss={() => setDirectorActive(false)}
-        onRestart={onHardReset}
-        onBackToLanding={onBackToLanding}
       />
     </div>
   );

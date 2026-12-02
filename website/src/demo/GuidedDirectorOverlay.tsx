@@ -1,20 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  Check,
-  Download,
-  Film,
-  Play,
-  RotateCcw,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Loader2, MousePointerClick } from 'lucide-react';
 import type { useFuWriteStore } from '@fuwrite/store/useFuWriteStore';
 import {
-  DEMO_AI_FLAVOR_BRIDGE_SPAN_ID,
-  DEMO_INBOX_HERO_CAPSULE_ID,
-  DEMO_INTERVIEW_SUGGESTED_ANSWER,
-  DEMO_LONG_CAPSULE_ID,
+  DEMO_AUTO_CARDS,
+  DEMO_CARD_2_TEXT,
   DEMO_MAIN_TOPIC_ID,
 } from './bookSeed';
 
@@ -27,590 +16,583 @@ interface GuidedDirectorOverlayProps {
   store: StoreType;
   active: boolean;
   onDismiss: () => void;
-  onRestart: () => void;
-  onBackToLanding: () => void;
 }
 
-interface SpotlightRect {
+interface RectBox {
   top: number;
   left: number;
   width: number;
   height: number;
 }
 
-function findElementByText(selector: string, keyword: string): HTMLElement | null {
-  const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector));
+type GuideStep =
+  | 'dblclick_canvas' // Step 1+2: 1 card on canvas -> prompt double-click canvas
+  | 'editor_typing' // Step 3a: CapsuleEditorCard opened -> loading + typewriter fill
+  | 'editor_save' // Step 3b: Typewriter finished -> highlight Save button
+  | 'connect_cards' // Step 4a: 2nd card saved -> prompt drag link between cards
+  | 'pick_relation' // Step 4b: Link dropped -> RelationWordPopover open -> pick relation
+  | 'auto_adding' // Step 5: Auto-insert remaining 2 cards
+  | 'click_ai_link' // Step 6: Highlight AI 关联 button
+  | 'click_generate'; // Step 7: Highlight 生成文章 button -> article ready -> guide ends
+
+function findVisibleButtonByText(keyword: string): HTMLElement | null {
+  const buttons = Array.from(document.querySelectorAll<HTMLElement>('button'));
   return (
-    nodes.find((el) => {
+    buttons.find((el) => {
       const text = (el.innerText || el.textContent || '').trim();
-      const rect = el.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0 && text.includes(keyword);
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && text.includes(keyword);
     }) ?? null
   );
+}
+
+/** Strictly find ONLY RelationWordPopover (never the bottom-left zoom bar which also uses .glass-surface) */
+function findRelationPopover(): HTMLElement | null {
+  const customInput = document.querySelector<HTMLElement>('input[placeholder="自定义（1~12 字）"]');
+  if (customInput) {
+    return customInput.closest<HTMLElement>('.glass-surface');
+  }
+  const glassNodes = Array.from(document.querySelectorAll<HTMLElement>('.glass-surface'));
+  return glassNodes.find((el) => Boolean(el.querySelector('form'))) ?? null;
+}
+
+/** Find all visible capsule card elements on LogicCanvas */
+function findAllCanvasCardRects(): DOMRect[] {
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('main div.group')).filter((el) => {
+    const hasAnchor = Boolean(el.querySelector('button[aria-label="向右连线"]'));
+    if (!hasAnchor) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 80 && r.height > 40;
+  });
+  return cards.map((c) => c.getBoundingClientRect());
+}
+
+function setReactTextareaValue(el: HTMLTextAreaElement, value: string): void {
+  const setter = Object.getOwnPropertyDescriptor(
+    window.HTMLTextAreaElement.prototype,
+    'value'
+  )?.set;
+  if (setter) {
+    setter.call(el, value);
+  } else {
+    el.value = value;
+  }
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function padRect(r: DOMRect, pad: number, vw: number, vh: number): RectBox {
+  const left = Math.max(4, Math.floor(r.left - pad));
+  const top = Math.max(4, Math.floor(r.top - pad));
+  const right = Math.min(vw - 4, Math.ceil(r.right + pad));
+  const bottom = Math.min(vh - 4, Math.ceil(r.bottom + pad));
+  return {
+    top,
+    left,
+    width: Math.max(24, right - left),
+    height: Math.max(24, bottom - top),
+  };
+}
+
+function computeTooltipPosition(
+  rect: RectBox,
+  vw: number,
+  vh: number,
+  preferred: 'bottom' | 'right' | 'top' | 'left' = 'bottom'
+): { top: number; left: number } {
+  const tipW = 272;
+  const tipH = 92;
+  const gap = 18;
+  const margin = 12;
+
+  const fitsBottom = rect.top + rect.height + gap + tipH + margin <= vh;
+  const fitsTop = rect.top - gap - tipH - margin >= 0;
+  const fitsRight = rect.left + rect.width + gap + tipW + margin <= vw;
+  const fitsLeft = rect.left - gap - tipW - margin >= 0;
+
+  const placeOrder: Array<'bottom' | 'right' | 'top' | 'left'> =
+    preferred === 'right'
+      ? ['right', 'bottom', 'left', 'top']
+      : preferred === 'top'
+        ? ['top', 'bottom', 'right', 'left']
+        : preferred === 'left'
+          ? ['left', 'right', 'bottom', 'top']
+          : ['bottom', 'top', 'right', 'left'];
+
+  for (const side of placeOrder) {
+    if (side === 'bottom' && fitsBottom) {
+      return {
+        top: rect.top + rect.height + gap,
+        left: Math.max(margin, Math.min(vw - tipW - margin, rect.left + rect.width / 2 - tipW / 2)),
+      };
+    }
+    if (side === 'top' && fitsTop) {
+      return {
+        top: rect.top - gap - tipH,
+        left: Math.max(margin, Math.min(vw - tipW - margin, rect.left + rect.width / 2 - tipW / 2)),
+      };
+    }
+    if (side === 'right' && fitsRight) {
+      return {
+        top: Math.max(margin, Math.min(vh - tipH - margin, rect.top + rect.height / 2 - tipH / 2)),
+        left: rect.left + rect.width + gap,
+      };
+    }
+    if (side === 'left' && fitsLeft) {
+      return {
+        top: Math.max(margin, Math.min(vh - tipH - margin, rect.top + rect.height / 2 - tipH / 2)),
+        left: rect.left - gap - tipW,
+      };
+    }
+  }
+
+  return {
+    top: Math.max(margin, Math.min(vh - tipH - margin, rect.top + rect.height + gap)),
+    left: Math.max(margin, Math.min(vw - tipW - margin, rect.left)),
+  };
 }
 
 export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
   store,
   active,
   onDismiss,
-  onRestart,
-  onBackToLanding,
 }) => {
-  const [tierSwitched, setTierSwitched] = useState(false);
-  const [act5Confirmed, setAct5Confirmed] = useState(false);
-  const [act6DoneSeen, setAct6DoneSeen] = useState(false);
-  const [busyAction, setBusyAction] = useState(false);
-  const [spotlight, setSpotlight] = useState<SpotlightRect | null>(null);
-
   const { state } = store;
 
-  // Derived reactive milestones directly from real FuWrite store state
-  const inboxHeroCap = state.capsules.find((c) => c.capsule_id === DEMO_INBOX_HERO_CAPSULE_ID);
-  const heroMovedToMain = inboxHeroCap?.topic_id === DEMO_MAIN_TOPIC_ID;
-  const onMainTopic = state.activeTopicId === DEMO_MAIN_TOPIC_ID;
+  const [step, setStep] = useState<GuideStep>('dblclick_canvas');
+  const [typingPhase, setTypingPhase] = useState<'idle' | 'loading' | 'typing' | 'done'>('idle');
+  const [spotlight, setSpotlight] = useState<RectBox | null>(null);
+  const [viewport, setViewport] = useState({ vw: window.innerWidth, vh: window.innerHeight });
 
-  const longCap = state.capsules.find((c) => c.capsule_id === DEMO_LONG_CAPSULE_ID);
-  const longCapSplit = Boolean(longCap?.is_folded_origin);
+  const autoAddStartedRef = useRef(false);
+  const typingStartedRef = useRef(false);
+  const relationPopoverSeenRef = useRef(false);
+  const storeRef = useRef(store);
+  storeRef.current = store;
 
+  const mainCaps = state.capsules.filter(
+    (c) => c.topic_id === DEMO_MAIN_TOPIC_ID && c.status === 'ACTIVE' && !c.is_folded_origin
+  );
   const mainLinks = state.links.filter(
     (l) => l.topic_id === DEMO_MAIN_TOPIC_ID && l.confirm_status !== 'DISCONNECTED'
   );
-  const suggestedLinks = mainLinks.filter((l) => l.confirm_status === 'AI_SUGGESTED');
-  const confirmedLinks = mainLinks.filter((l) => l.confirm_status === 'CONFIRMED');
-  const hasLinksConfirmed = confirmedLinks.length >= 2 && suggestedLinks.length === 0;
-
-  const mainGaps = state.gapMarks.filter((g) => g.topic_id === DEMO_MAIN_TOPIC_ID);
-  const openGap = mainGaps.find((g) => g.status === 'OPEN') ?? null;
-  const activeInterview =
-    state.interviews.find((s) => s.topic_id === DEMO_MAIN_TOPIC_ID && s.status === 'ACTIVE') ?? null;
-  const hasInterviewCapsule = state.capsules.some(
-    (c) => c.topic_id === DEMO_MAIN_TOPIC_ID && c.source_type === 'INTERVIEW' && c.status === 'ACTIVE'
-  );
-
-  const mainDoc = state.articleDocs.find((d) => d.topic_id === DEMO_MAIN_TOPIC_ID) ?? null;
+  const mainDoc = state.articleDocs.find((d) => d.topic_id === DEMO_MAIN_TOPIC_ID);
   const hasArticle = Boolean(mainDoc && mainDoc.spans.length > 0);
-  const hasRefinedArticle = Boolean(mainDoc?.is_user_refined);
 
-  // Track if user switched style tier after generating article
+  // Track viewport size
   useEffect(() => {
-    if (hasArticle && mainDoc && mainDoc.active_style !== 'LIGHT_SMOOTH') {
-      setTierSwitched(true);
-    }
-  }, [hasArticle, mainDoc]);
+    const onResize = () => setViewport({ vw: window.innerWidth, vh: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
-  // Auto-fit canvas camera gently on major layout transitions (split, AI link, gap scan, interview answer)
+  // Toggle permanent anchor visibility class during Step 4
   useEffect(() => {
-    if (!active || !onMainTopic) return;
-    const timer = window.setTimeout(() => {
-      const fitBtn = document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]');
-      fitBtn?.click();
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [active, onMainTopic, longCapSplit, mainLinks.length, Boolean(openGap), hasInterviewCapsule, hasArticle]);
-  useEffect(() => {
-    if (!active) return;
-    if (heroMovedToMain && !onMainTopic && !longCapSplit) {
-      const timer = window.setTimeout(() => {
-        store.selectTopic(DEMO_MAIN_TOPIC_ID);
-      }, 360);
-      return () => window.clearTimeout(timer);
-    }
-  }, [active, heroMovedToMain, onMainTopic, longCapSplit, store]);
+    const show = active && step === 'connect_cards';
+    document.body.classList.toggle('guide-show-anchors', show);
+    return () => {
+      document.body.classList.remove('guide-show-anchors');
+    };
+  }, [active, step]);
 
-  // Pause briefly after Act 6 refinement so visitor sees the transformed prose before finale
+  // Step 3: Loading animation -> Typewriter effect when CapsuleEditorCard opens
   useEffect(() => {
-    if (!active || !hasRefinedArticle) {
-      setAct6DoneSeen(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setAct6DoneSeen(true), 1500);
-    return () => window.clearTimeout(timer);
-  }, [active, hasRefinedArticle]);
+    if (!active || step !== 'editor_typing') return;
+    if (typingStartedRef.current) return;
+    typingStartedRef.current = true;
 
-  // Compute current act (1..7)
-  const act = useMemo(() => {
-    if (!heroMovedToMain || !onMainTopic) return 1;
-    if (!longCapSplit) return 2;
-    if (!hasLinksConfirmed) return 3;
-    if (!hasInterviewCapsule) return 4;
-    if (!hasArticle || (!act5Confirmed && !tierSwitched)) return 5;
-    if (!act6DoneSeen) return 6;
-    return 7;
-  }, [
-    heroMovedToMain,
-    onMainTopic,
-    longCapSplit,
-    hasLinksConfirmed,
-    hasInterviewCapsule,
-    hasArticle,
-    act5Confirmed,
-    tierSwitched,
-    act6DoneSeen,
-  ]);
+    let cancelled = false;
+    setTypingPhase('loading');
 
-  // Resolve spotlight target DOM element for the current act/sub-phase
+    let typeTimer: number | null = null;
+    const startTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      const textarea = document.querySelector<HTMLTextAreaElement>(
+        '.capsule-focus-shell textarea[placeholder="写下这条灵感…"]'
+      );
+      if (!textarea) {
+        typingStartedRef.current = false;
+        setStep('dblclick_canvas');
+        return;
+      }
+
+      setTypingPhase('typing');
+      const chars = Array.from(DEMO_CARD_2_TEXT);
+      let idx = 0;
+
+      typeTimer = window.setInterval(() => {
+        if (cancelled) return;
+        const liveTextarea = document.querySelector<HTMLTextAreaElement>(
+          '.capsule-focus-shell textarea[placeholder="写下这条灵感…"]'
+        );
+        if (!liveTextarea) {
+          if (typeTimer) window.clearInterval(typeTimer);
+          typingStartedRef.current = false;
+          setStep('dblclick_canvas');
+          return;
+        }
+        idx += 1;
+        setReactTextareaValue(liveTextarea, chars.slice(0, idx).join(''));
+        if (idx >= chars.length) {
+          if (typeTimer) window.clearInterval(typeTimer);
+          setTypingPhase('done');
+          setStep('editor_save');
+        }
+      }, 26);
+    }, 420);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      if (typeTimer) window.clearInterval(typeTimer);
+    };
+  }, [active, step]);
+
+  // Step 5: Automatically insert remaining 2 cards (zero user input), then advance to Step 6
   useEffect(() => {
-    if (!active || act === 7) {
+    if (!active || step !== 'auto_adding') return;
+    if (autoAddStartedRef.current) return;
+    autoAddStartedRef.current = true;
+
+    let cancelled = false;
+    const run = async () => {
+      await new Promise((r) => window.setTimeout(r, 240));
+      if (cancelled) return;
+      for (const card of DEMO_AUTO_CARDS) {
+        if (cancelled) return;
+        await storeRef.current.createCapsule({
+          topic_id: DEMO_MAIN_TOPIC_ID,
+          raw_content: card.raw_content,
+          tag_names: card.tag_names,
+          source_type: 'CANVAS',
+          pos_x: card.pos_x,
+          pos_y: card.pos_y,
+        });
+        await new Promise((r) => window.setTimeout(r, 340));
+      }
+      if (cancelled) return;
+      window.setTimeout(() => {
+        document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]')?.click();
+      }, 120);
+      await new Promise((r) => window.setTimeout(r, 560));
+      if (!cancelled) {
+        setStep('click_ai_link');
+      }
+    };
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [active, step]);
+
+  // State-driven step transitions & pixel-exact live DOM spotlight tracking
+  useEffect(() => {
+    if (!active) {
       setSpotlight(null);
       return;
     }
 
-    const locateTarget = (): HTMLElement | null => {
-      if (act === 1) {
-        if (!heroMovedToMain) {
-          return findElementByText('button, div', '两套客服应用用了同一个模型');
-        }
-        return findElementByText('aside button, aside div', '现代 Agent 与 Harness 工程');
-      }
-      if (act === 2) {
-        if (state.splitPreview) {
-          return findElementByText('button', '确认拆解');
-        }
-        return findElementByText('button', '拆解');
-      }
-      if (act === 3) {
-        if (suggestedLinks.length > 0) {
-          return findElementByText('button', '全部确认');
-        }
-        return findElementByText('button', 'AI 关联');
-      }
-      if (act === 4) {
-        if (activeInterview) {
-          return (
-            (document.querySelector<HTMLElement>('[aria-label="关闭采访气泡"]')?.closest('.capsule-focus-shell') as HTMLElement | null) ??
-            null
-          );
-        }
-        if (openGap) {
-          return findElementByText('button', '分界判断') ?? findElementByText('button', '缺少');
-        }
-        return findElementByText('button', '帮我查漏');
-      }
-      if (act === 5) {
-        if (!hasArticle) {
-          return findElementByText('button', '生成文章');
-        }
-        return findElementByText('button', '输出文章') ?? findElementByText('button', '轻度顺句');
-      }
-      if (act === 6) {
-        return (
-          findElementByText('[data-testid="article-workbench"] span', '筑牢了坚实底座') ??
-          document.querySelector<HTMLElement>('[data-testid="article-workbench"]')
-        );
-      }
-      return null;
-    };
+    const tick = () => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const editorShell = document.querySelector<HTMLElement>('.capsule-focus-shell');
+      const editorTextarea = editorShell?.querySelector<HTMLTextAreaElement>(
+        'textarea[placeholder="写下这条灵感…"]'
+      );
+      const relPopover = findRelationPopover();
 
-    const updateRect = () => {
-      const el = locateTarget();
-      if (!el) {
-        setSpotlight(null);
-        return;
-      }
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) {
-        setSpotlight(null);
-        return;
-      }
-      const pad = 6;
-      setSpotlight({
-        top: Math.max(4, r.top - pad),
-        left: Math.max(4, r.left - pad),
-        width: r.width + pad * 2,
-        height: r.height + pad * 2,
-      });
-    };
-
-    updateRect();
-    const interval = window.setInterval(updateRect, 260);
-    window.addEventListener('resize', updateRect);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('resize', updateRect);
-    };
-  }, [active, act, heroMovedToMain, state.splitPreview, suggestedLinks.length, openGap, activeInterview, hasArticle]);
-
-  if (!active) return null;
-
-  // Director copy & anti-stuck one-click helper per act
-  const getActMeta = () => {
-    if (act === 1) {
-      return {
-        tag: '第 1 幕 · 零摩擦捕获与入画',
-        title: '把暂存区里的灵感，送进主题画布',
-        desc: '平时随手扔进「自由暂存区」的碎片，写文章时直接拖入左侧主题即可（也可点右侧按钮一键送入）。',
-        actionLabel: '一键送入主题',
-        runAction: async () => {
-          if (!heroMovedToMain) {
-            await store.moveCapsule(DEMO_INBOX_HERO_CAPSULE_ID, DEMO_MAIN_TOPIC_ID, {
-              x: 430,
-              y: 350,
-            });
-          }
-          store.selectTopic(DEMO_MAIN_TOPIC_ID);
-        },
-      };
-    }
-    if (act === 2) {
-      return {
-        tag: '第 2 幕 · 长胶囊无损拆解',
-        title: state.splitPreview
-          ? '核对拆解预览，原话将折叠保留'
-          : '一段话塞了三层意思？点「拆解」变成三张卡',
-        desc: state.splitPreview
-          ? '点击「确认拆解」，118 字长思考会拆成 3 张清晰短卡，原始母卡折叠收进画布角落随时核对。'
-          : '左上角这张 >80 字的胶囊混合了 LLM、上下文与工具三个概念，点它右下角的「拆解」试试。',
-        actionLabel: state.splitPreview ? '确认拆解' : '打开拆解预览',
-        runAction: async () => {
-          if (state.splitPreview) {
-            await store.confirmCapsuleSplit(
-              state.splitPreview.parent_capsule_id,
-              state.splitPreview.draft_items
-            );
-          } else {
-            await store.previewCapsuleSplit(DEMO_LONG_CAPSULE_ID, DEMO_MAIN_TOPIC_ID);
-          }
-        },
-      };
-    }
-    if (act === 3) {
-      if (suggestedLinks.length > 0) {
-        return {
-          tag: '第 3 幕（续）· 虚线充能转实线',
-          title: 'AI 只画蓝色虚线建议，你点确认才生效',
-          desc: '你可以点任意关系词修改或逐条 ✓，也可以点「全部确认」让逻辑连线充能转为人类深色实线。',
-          actionLabel: '全部确认转实线',
-          runAction: async () => {
-            await store.confirmAllLinks(DEMO_MAIN_TOPIC_ID);
-          },
-        };
-      }
-      return {
-        tag: '第 3 幕 · AI 关联找逻辑',
-        title: '不用手动画脑图，点「AI 关联」自动梳理脉络',
-        desc: '点击上方工具栏「AI 关联」，系统会自动排布画布并用蓝色虚线标出「进一步 / 举个例子 / 数据佐证 / 但是」。',
-        actionLabel: '执行 AI 关联',
-        runAction: async () => {
-          await store.runAiLink(DEMO_MAIN_TOPIC_ID);
-        },
-      };
-    }
-    if (act === 4) {
-      if (activeInterview) {
-        return {
-          tag: '第 4 幕（收束）· 采访者只问不代答',
-          title: '回答 AI 的追问，自动长出桥接胶囊',
-          desc: 'AI 不会替你编观点，而是精准追问。你可以自己打字，或点右侧按钮填入参考回答，自动连成 A → M → B 实线。',
-          actionLabel: '一键填入参考回答',
-          runAction: async () => {
-            await store.answerInterview(
-              activeInterview.interview_id,
-              DEMO_INTERVIEW_SUGGESTED_ANSWER
-            );
-          },
-        };
-      }
-      if (openGap) {
-        return {
-          tag: '第 4 幕（续）· 捕捉到逻辑断层',
-          title: '发现一处论证跳跃，点蓝色浮标开启追问',
-          desc: '从“Harness 把成功率拉高”直接跳到“购物实验”有点快——点击画布上的蓝色断层浮标召唤采访者。',
-          actionLabel: '打开采访气泡',
-          runAction: async () => {
-            await store.startInterview(
-              DEMO_MAIN_TOPIC_ID,
-              openGap.anchor_capsule_ids[0],
-              openGap.gap_id
-            );
-          },
-        };
-      }
-      return {
-        tag: '第 4 幕 · 独立帮我查漏',
-        title: '写着写着觉得逻辑有缺口？点「帮我查漏」',
-        desc: '点击画布上方「帮我查漏」，系统会扫描你的卡片链条，在论证断层处浮出提示。',
-        actionLabel: '扫描逻辑缺口',
-        runAction: async () => {
-          await store.findCanvasGaps(DEMO_MAIN_TOPIC_ID);
-        },
-      };
-    }
-    if (act === 5) {
-      if (!hasArticle) {
-        return {
-          tag: '第 5 幕 · 翡翠青光脉成文',
-          title: '结构已稳，点「生成文章」展宽工作台',
-          desc: '右侧工作台会平滑展开，并用翡翠青标出「你的原话」、钴蓝标出「AI 过渡词」，一眼看清原话占比。',
-          actionLabel: '一键生成文章',
-          runAction: async () => {
-            await store.generateArticle(DEMO_MAIN_TOPIC_ID, 'LIGHT_SMOOTH', true, false);
-          },
-        };
-      }
-      return {
-        tag: '第 5 幕（续）· 三档 0 延迟秒切',
-        title: '切一下「轻度顺句 / 输出文章」，体验双色高亮',
-        desc: '三档风格已在本地缓存，切换零等待、零费用。试完后即可进入最后一幕：用聚光灯消除一句“AI 味”。',
-        actionLabel: tierSwitched ? '进入第 6 幕' : '切到「输出文章」看看',
-        runAction: async () => {
-          if (!tierSwitched) {
-            await store.switchArticleStyle(DEMO_MAIN_TOPIC_ID, 'FORMAL_ARTICLE');
-            setTierSwitched(true);
-          } else {
-            setAct5Confirmed(true);
-          }
-        },
-      };
-    }
-    // Act 6
-    return {
-      tag: '第 6 幕 · 毛玻璃聚光灯去 AI 味',
-      title: hasRefinedArticle
-        ? '已改写为自然人话！正在进入谢幕总结…'
-        : '嫌文末那句蓝色过渡太书面？点它直接“说人话”',
-      desc: hasRefinedArticle
-        ? '原本生硬的“筑牢了坚实底座”已经变成干净直白的人话表达，随时还可点「用回原词」或右上角「导出」下载 .md。'
-        : '点击文末那句“由此可见，在当前大模型能力趋同的背景下…”呼出聚光灯微调，或直接点右侧「一键说人话」。',
-      actionLabel: hasRefinedArticle ? '查看通关总结' : '一键“说人话”微调',
-      runAction: async () => {
-        if (hasRefinedArticle) {
-          setAct6DoneSeen(true);
+      // 1) Detect step transitions driven by real user actions
+      if (step === 'dblclick_canvas') {
+        if (mainCaps.length >= 2) {
+          setStep('connect_cards');
           return;
         }
-        // Ensure we are on LIGHT_SMOOTH or FORMAL_ARTICLE where the target span exists
-        if (mainDoc?.active_style === 'CONCAT_ONLY') {
-          await store.switchArticleStyle(DEMO_MAIN_TOPIC_ID, 'LIGHT_SMOOTH');
+        if (editorTextarea) {
+          typingStartedRef.current = false;
+          setStep('editor_typing');
+          return;
         }
-        await store.refineArticleSpan(
-          DEMO_MAIN_TOPIC_ID,
-          DEMO_AI_FLAVOR_BRIDGE_SPAN_ID,
-          '太书面了，说人话'
-        );
-      },
+      } else if (step === 'editor_save') {
+        if (mainCaps.length >= 2) {
+          setStep('connect_cards');
+          return;
+        }
+        if (!editorTextarea) {
+          typingStartedRef.current = false;
+          setTypingPhase('idle');
+          setStep('dblclick_canvas');
+          return;
+        }
+      } else if (step === 'connect_cards') {
+        if (mainLinks.length >= 1) {
+          if (relPopover) {
+            relationPopoverSeenRef.current = true;
+          }
+          setStep('pick_relation');
+          return;
+        }
+      } else if (step === 'pick_relation') {
+        if (relPopover) {
+          relationPopoverSeenRef.current = true;
+        } else if (
+          mainLinks.length >= 1 &&
+          (relationPopoverSeenRef.current || mainLinks[0].relation_label.trim().length > 0)
+        ) {
+          setStep('auto_adding');
+          return;
+        }
+      } else if (step === 'click_ai_link') {
+        if (mainLinks.length >= 3 && !state.aiBusyKind) {
+          window.setTimeout(() => {
+            document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]')?.click();
+          }, 120);
+          setStep('click_generate');
+          return;
+        }
+      } else if (step === 'click_generate') {
+        if (hasArticle && !state.aiBusyKind) {
+          onDismiss();
+          return;
+        }
+      }
+
+      // 2) Compute pixel-exact spotlight cutout rect (generous padding so zero edges clip)
+      if (step === 'dblclick_canvas') {
+        const cardRects = findAllCanvasCardRects();
+        const card1Rect = cardRects[0];
+        const mainEl = document.querySelector<HTMLElement>('main');
+        const mainRect = mainEl?.getBoundingClientRect();
+        if (card1Rect && mainRect) {
+          const left = Math.min(card1Rect.right + 44, mainRect.right - 340);
+          const top = Math.max(mainRect.top + 88, card1Rect.top - 8);
+          setSpotlight({
+            left: Math.max(mainRect.left + 20, Math.round(left)),
+            top: Math.round(top),
+            width: 300,
+            height: 170,
+          });
+        } else if (mainRect) {
+          setSpotlight({
+            left: Math.round(mainRect.left + 380),
+            top: Math.round(mainRect.top + 140),
+            width: 300,
+            height: 170,
+          });
+        }
+      } else if (step === 'editor_typing') {
+        if (editorShell) {
+          setSpotlight(padRect(editorShell.getBoundingClientRect(), 14, vw, vh));
+        }
+      } else if (step === 'editor_save') {
+        const saveBtn = findVisibleButtonByText('保存');
+        if (saveBtn) {
+          setSpotlight(padRect(saveBtn.getBoundingClientRect(), 10, vw, vh));
+        }
+      } else if (step === 'connect_cards') {
+        const cardRects = findAllCanvasCardRects();
+        if (cardRects.length >= 2) {
+          const pad = 32;
+          const left = Math.max(4, Math.floor(Math.min(...cardRects.map((r) => r.left)) - pad));
+          const top = Math.max(4, Math.floor(Math.min(...cardRects.map((r) => r.top)) - pad));
+          const right = Math.min(vw - 4, Math.ceil(Math.max(...cardRects.map((r) => r.right)) + pad));
+          const bottom = Math.min(vh - 4, Math.ceil(Math.max(...cardRects.map((r) => r.bottom)) + pad));
+          setSpotlight({ top, left, width: right - left, height: bottom - top });
+        } else if (cardRects.length === 1) {
+          setSpotlight(padRect(cardRects[0], 32, vw, vh));
+        }
+      } else if (step === 'pick_relation') {
+        if (relPopover) {
+          setSpotlight(padRect(relPopover.getBoundingClientRect(), 14, vw, vh));
+        }
+      } else if (step === 'auto_adding') {
+        const mainEl = document.querySelector<HTMLElement>('main');
+        const r = mainEl?.getBoundingClientRect();
+        if (r) {
+          setSpotlight({
+            top: Math.round(r.top + 52),
+            left: Math.round(r.left + 12),
+            width: Math.max(300, Math.round(r.width - 260)),
+            height: Math.max(240, Math.round(r.height - 64)),
+          });
+        }
+      } else if (step === 'click_ai_link') {
+        const btn = findVisibleButtonByText('AI 关联');
+        if (btn) {
+          setSpotlight(padRect(btn.getBoundingClientRect(), 10, vw, vh));
+        }
+      } else if (step === 'click_generate') {
+        const btn = findVisibleButtonByText('生成文章');
+        if (btn) {
+          setSpotlight(padRect(btn.getBoundingClientRect(), 10, vw, vh));
+        }
+      }
     };
+
+    tick();
+    const timer = window.setInterval(tick, 90);
+    return () => window.clearInterval(timer);
+  }, [active, step, mainCaps.length, mainLinks.length, hasArticle, state.aiBusyKind, onDismiss]);
+
+  if (!active || !spotlight) return null;
+
+  const { vw, vh } = viewport;
+  const topH = Math.max(0, spotlight.top);
+  const bottomTop = Math.min(vh, spotlight.top + spotlight.height);
+  const bottomH = Math.max(0, vh - bottomTop);
+  const leftW = Math.max(0, spotlight.left);
+  const rightLeft = Math.min(vw, spotlight.left + spotlight.width);
+  const rightW = Math.max(0, vw - rightLeft);
+
+  const stepMeta: Record<
+    GuideStep,
+    { num: string; text: string; preferred: 'bottom' | 'right' | 'top' | 'left' }
+  > = {
+    dblclick_canvas: {
+      num: '1 / 6',
+      text: '双击高亮画布空白处，新建第二张灵感卡片',
+      preferred: 'bottom',
+    },
+    editor_typing: {
+      num: '2 / 6',
+      text: typingPhase === 'loading' ? '正在唤起灵感胶囊…' : '正在自动填入灵感文本…',
+      preferred: 'bottom',
+    },
+    editor_save: {
+      num: '2 / 6',
+      text: '点击「保存」把卡片贴上画布',
+      preferred: 'bottom',
+    },
+    connect_cards: {
+      num: '3 / 6',
+      text: '按住卡片边缘圆点，拖到另一张卡片完成连线',
+      preferred: 'bottom',
+    },
+    pick_relation: {
+      num: '3 / 6',
+      text: '点选一个关联词，确认两张卡片的逻辑关系',
+      preferred: 'bottom',
+    },
+    auto_adding: {
+      num: '4 / 6',
+      text: '正在为你自动补充其余两张灵感卡片…',
+      preferred: 'top',
+    },
+    click_ai_link: {
+      num: '5 / 6',
+      text: '点击「AI 关联」，自动建立其余卡片的逻辑关系',
+      preferred: 'bottom',
+    },
+    click_generate: {
+      num: '6 / 6',
+      text: '点击「生成文章」，将逻辑图谱写成完整文章',
+      preferred: 'bottom',
+    },
   };
 
-  const meta = getActMeta();
-
-  const handleRunAction = async () => {
-    if (busyAction) return;
-    setBusyAction(true);
-    try {
-      await meta.runAction();
-    } finally {
-      setBusyAction(false);
-    }
-  };
-
-  // Act 7: Finale Conversion Modal
-  if (act === 7) {
-    const recapSteps = [
-      '暂存区入画',
-      '长卡无损拆解',
-      'AI 虚线转实线',
-      '采访桥接断层',
-      '双色原话成文',
-      '聚光灯说人话',
-    ];
-    return (
-      <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
-        style={{ backgroundColor: 'rgba(15, 23, 42, 0.42)', backdropFilter: 'blur(6px)' }}
-      >
-        <div
-          className="w-full max-w-lg rounded-2xl border p-6 shadow-2xl"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-strong)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div
-                className="inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium"
-                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-              >
-                <Check className="h-3.5 w-3.5" />
-                全流程演练完成 · 6 / 6
-              </div>
-              <h2 className="mt-2.5 text-xl font-semibold tracking-tight">
-                你刚刚走完了 FuWrite 的完整写作流
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onDismiss}
-              aria-label="关闭总结弹窗"
-              className="rounded-lg p-1.5 transition hover:opacity-80"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <p className="mt-2.5 text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            从碎片捕获、逻辑确认到保留原话口吻成文，你始终握着表达的主导权。当前网页预览使用离线模拟引擎；下载 macOS 正式版，填入你自己的 API Key 即可纯本地离线写作。
-          </p>
-
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {recapSteps.map((label, idx) => (
-              <div
-                key={label}
-                className="flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <span
-                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px]"
-                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-                >
-                  {idx + 1}
-                </span>
-                <span className="truncate">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center gap-2.5">
-            <a
-              href={GITHUB_RELEASES_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition hover:opacity-95"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-            >
-              <Download className="h-4 w-4" />
-              下载 Mac 版（GitHub）
-            </a>
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border px-4 py-2.5 text-sm font-medium transition hover:opacity-90"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                borderColor: 'var(--border-strong)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              留在画布自由体验
-            </button>
-          </div>
-
-          <div
-            className="mt-4 flex items-center justify-between border-t pt-3.5 text-xs"
-            style={{ borderColor: 'var(--border-hairline)', color: 'var(--text-muted)' }}
-          >
-            <button
-              type="button"
-              onClick={onRestart}
-              className="inline-flex items-center gap-1 transition hover:underline"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              重播新手引导
-            </button>
-            <button
-              type="button"
-              onClick={onBackToLanding}
-              className="transition hover:underline"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              返回宣传页
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const meta = stepMeta[step];
+  const tipPos = computeTooltipPosition(spotlight, vw, vh, meta.preferred);
+  const dimBg = 'rgba(15, 23, 42, 0.42)';
 
   return (
     <>
-      {/* Non-blocking spotlight ring around the exact live target element */}
-      {spotlight && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed z-40 rounded-xl transition-all duration-300 ease-out"
-          style={{
-            top: spotlight.top,
-            left: spotlight.left,
-            width: spotlight.width,
-            height: spotlight.height,
-            border: '2px solid var(--accent)',
-            boxShadow: '0 0 0 4px rgba(15, 118, 110, 0.16)',
-          }}
-        />
-      )}
-
-      {/* Non-overlapping Bottom-Docked Director Script Ribbon */}
+      {/* 4-Panel Semi-Transparent Backdrop (zero layout transition lag -> pixel-locked cutout!) */}
       <div
-        role="region"
-        aria-label="新手引导导演条"
-        className="relative z-40 shrink-0 border-t px-4 py-3 transition-colors"
+        aria-hidden="true"
+        className="fixed left-0 top-0 z-40"
+        style={{ width: vw, height: topH, backgroundColor: dimBg }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed left-0 z-40"
+        style={{ top: bottomTop, width: vw, height: bottomH, backgroundColor: dimBg }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed left-0 z-40"
+        style={{ top: topH, width: leftW, height: spotlight.height, backgroundColor: dimBg }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed z-40"
         style={{
-          backgroundColor: 'var(--bg-elevated)',
+          top: topH,
+          left: rightLeft,
+          width: rightW,
+          height: spotlight.height,
+          backgroundColor: dimBg,
+        }}
+      />
+
+      {/* Crisp Non-Blocking Highlight Frame around Target Cutout */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed z-40 rounded-2xl"
+        style={{
+          top: spotlight.top,
+          left: spotlight.left,
+          width: spotlight.width,
+          height: spotlight.height,
+          border: '2px solid var(--accent)',
+          boxShadow: '0 0 0 4px rgba(15, 118, 110, 0.16)',
+        }}
+      >
+        {/* Step 2: Double-Click Animated Ripple Cue centered inside open canvas cutout */}
+        {step === 'dblclick_canvas' && (
+          <div className="pointer-events-none relative h-full w-full">
+            <span
+              className="guide-ripple-ring absolute left-1/2 top-1/2 h-10 w-10 rounded-full border-2"
+              style={{ borderColor: 'var(--accent)' }}
+            />
+            <span
+              className="guide-ripple-ring absolute left-1/2 top-1/2 h-10 w-10 rounded-full border-2"
+              style={{ borderColor: 'var(--accent)', animationDelay: '0.45s' }}
+            />
+            <span
+              className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shadow-sm"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
+            >
+              <MousePointerClick className="h-3.5 w-3.5" />
+              双击这里
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Floating Tooltip Bubble next to the target (never blocks target clicks) */}
+      <div
+        role="dialog"
+        aria-label="新手引导提示"
+        className="fixed z-50 w-[272px] rounded-xl border px-3.5 py-3 shadow-lg"
+        style={{
+          top: tipPos.top,
+          left: tipPos.left,
+          backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
           color: 'var(--text-primary)',
         }}
       >
-        <div className="mx-auto flex max-w-5xl flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span
-                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium"
-                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)' }}
-              >
-                <Film className="h-3 w-3" />
-                {meta.tag}
-              </span>
-              <div className="flex items-center gap-1" aria-label={`进度 第 ${act} 幕 共 6 幕`}>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <span
-                    key={n}
-                    className="h-1.5 rounded-full transition-all duration-200"
-                    style={{
-                      width: n === act ? 18 : 6,
-                      backgroundColor: n <= act ? 'var(--accent)' : 'var(--border-strong)',
-                      opacity: n < act ? 0.55 : 1,
-                    }}
-                  />
-                ))}
-              </div>
-              <span className="text-sm font-semibold leading-snug">{meta.title}</span>
-            </div>
-            <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-              {meta.desc}
-            </p>
-          </div>
+        <div className="flex items-start gap-2">
+          {(step === 'editor_typing' || step === 'auto_adding') && (
+            <Loader2
+              className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin"
+              style={{ color: 'var(--accent)' }}
+            />
+          )}
+          <p className="text-[13px] font-medium leading-snug">{meta.text}</p>
+        </div>
 
-          <div className="flex shrink-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={onDismiss}
-              className="cursor-pointer text-xs font-medium transition hover:underline"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              跳过引导
-            </button>
-            <button
-              type="button"
-              disabled={busyAction || Boolean(state.aiBusyKind)}
-              onClick={handleRunAction}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium transition hover:opacity-95 disabled:opacity-60"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
-            >
-              {busyAction || state.aiBusyKind ? (
-                <Sparkles className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Play className="h-3.5 w-3.5 fill-current" />
-              )}
-              {meta.actionLabel}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
+        <div className="mt-2.5 flex items-center justify-between text-[11px]">
+          <span className="font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+            {meta.num}
+          </span>
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="cursor-pointer transition-opacity hover:opacity-75"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            跳过指引
+          </button>
         </div>
       </div>
     </>

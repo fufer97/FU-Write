@@ -28,12 +28,8 @@ import {
 import {
   computeRefinedText,
   createInitialBookBootstrap,
-  DEMO_BENCH_CAPSULE_ID,
-  DEMO_HARNESS_CAPSULE_ID,
-  DEMO_INBOX_HERO_CAPSULE_ID,
-  DEMO_LONG_CAPSULE_ID,
+  DEMO_CARD_1_ID,
   DEMO_MAIN_TOPIC_ID,
-  DEMO_SHOPPING_CAPSULE_ID,
   LONG_CAPSULE_SPLIT_DRAFTS,
   synthesizeBookArticleSpans,
 } from './bookSeed';
@@ -420,13 +416,8 @@ export class BrowserMockIpcEngine {
           });
         }
         cap.topic_id = input.to_topic_id;
-        if (cap.capsule_id === DEMO_INBOX_HERO_CAPSULE_ID && input.to_topic_id === DEMO_MAIN_TOPIC_ID) {
-          cap.pos_x = input.target_x ?? 430;
-          cap.pos_y = input.target_y ?? 350;
-        } else {
-          cap.pos_x = input.target_x ?? 260;
-          cap.pos_y = input.target_y ?? 340;
-        }
+        cap.pos_x = input.target_x ?? 260;
+        cap.pos_y = input.target_y ?? 320;
         cap.updated_at = nowIso();
         cap.version += 1;
         return {
@@ -779,62 +770,46 @@ export class BrowserMockIpcEngine {
         };
 
         if (topicId === DEMO_MAIN_TOPIC_ID) {
-          // Determine split children vs original long capsule
-          const splitChildren = caps
-            .filter((c) => c.origin_capsule_id === DEMO_LONG_CAPSULE_ID)
-            .sort((a, b) => a.capsule_id.localeCompare(b.capsule_id));
-          const hasInboxHero = caps.some((c) => c.capsule_id === DEMO_INBOX_HERO_CAPSULE_ID);
+          // Order cards cleanly: Card 1 -> User Card 2 -> Auto Card 3 (退款) -> Auto Card 4 (Terminal Bench)
+          const card1 = caps.find((c) => c.capsule_id === DEMO_CARD_1_ID) ?? caps[0];
+          const card3 = caps.find((c) => c.raw_content.includes('退款'));
+          const card4 = caps.find((c) => c.raw_content.includes('Terminal Bench'));
+          const others = caps.filter(
+            (c) =>
+              c.capsule_id !== card1?.capsule_id &&
+              c.capsule_id !== card3?.capsule_id &&
+              c.capsule_id !== card4?.capsule_id
+          );
+          const card2 = others[0];
+          const chain = [card1, card2, card3, card4, ...others.slice(1)].filter(
+            (c): c is Capsule => Boolean(c)
+          );
 
-          // Cinema 3-row widescreen layout (x=44 / 332 / 620):
-          // Row 3 places CP-103 at left (44, 428) and CP-104 at right (620, 428),
-          // leaving a dedicated center stage (318..626) for GapMark, InterviewBubble (100% onscreen!),
-          // and the bridged Interview capsule (332, 428)!
-          if (splitChildren.length >= 2) {
-            splitChildren.forEach((child, idx) => {
-              child.pos_x = 44 + idx * 288;
-              child.pos_y = 84;
-            });
-            for (let i = 0; i < splitChildren.length - 1; i++) {
-              addPair(splitChildren[i].capsule_id, splitChildren[i + 1].capsule_id, '');
-            }
-            addPair(splitChildren[splitChildren.length - 1].capsule_id, DEMO_HARNESS_CAPSULE_ID, '进一步');
-          } else {
-            const orig = caps.find((c) => c.capsule_id === DEMO_LONG_CAPSULE_ID);
-            if (orig) {
-              orig.pos_x = 44;
-              orig.pos_y = 84;
-            }
-            addPair(DEMO_LONG_CAPSULE_ID, DEMO_HARNESS_CAPSULE_ID, '进一步');
-          }
+          // Neat 2x2 balanced layout that stays 100% centered and readable
+          const slots = [
+            { x: 84, y: 108 },
+            { x: 424, y: 108 },
+            { x: 84, y: 326 },
+            { x: 424, y: 326 },
+          ];
+          chain.forEach((c, idx) => {
+            const slot = slots[idx] ?? {
+              x: 84 + (idx % 2) * 340,
+              y: 108 + Math.floor(idx / 2) * 218,
+            };
+            c.pos_x = slot.x;
+            c.pos_y = slot.y;
+          });
 
-          const harness = caps.find((c) => c.capsule_id === DEMO_HARNESS_CAPSULE_ID);
-          if (harness) {
-            harness.pos_x = 44;
-            harness.pos_y = 250;
-          }
-          if (hasInboxHero) {
-            const hero = caps.find((c) => c.capsule_id === DEMO_INBOX_HERO_CAPSULE_ID);
-            if (hero) {
-              hero.pos_x = 332;
-              hero.pos_y = 250;
+          const labels = ['进一步', '举个例子', '数据佐证', '补充说明'];
+          for (let i = 0; i < chain.length - 1; i++) {
+            const a = chain[i].capsule_id;
+            const b = chain[i + 1].capsule_id;
+            if (existingPairs.has(`${a}->${b}`) || existingPairs.has(`${b}->${a}`)) {
+              continue;
             }
-            addPair(DEMO_HARNESS_CAPSULE_ID, DEMO_INBOX_HERO_CAPSULE_ID, '举个例子');
-            addPair(DEMO_INBOX_HERO_CAPSULE_ID, DEMO_BENCH_CAPSULE_ID, '数据佐证');
-          } else {
-            addPair(DEMO_HARNESS_CAPSULE_ID, DEMO_BENCH_CAPSULE_ID, '数据佐证');
+            addPair(a, b, labels[i] ?? '进一步');
           }
-
-          const bench = caps.find((c) => c.capsule_id === DEMO_BENCH_CAPSULE_ID);
-          if (bench) {
-            bench.pos_x = 44;
-            bench.pos_y = 430;
-          }
-          const shop = caps.find((c) => c.capsule_id === DEMO_SHOPPING_CAPSULE_ID);
-          if (shop) {
-            shop.pos_x = 620;
-            shop.pos_y = 430;
-          }
-          addPair(DEMO_BENCH_CAPSULE_ID, DEMO_SHOPPING_CAPSULE_ID, '但是');
         } else {
           // Generic chain for any user-created topic in free exploration
           const sorted = [...caps].sort((a, b) => a.pos_x - b.pos_x || a.pos_y - b.pos_y);
@@ -1223,12 +1198,10 @@ export class BrowserMockIpcEngine {
           return deepClone(existingOpen) as unknown as T;
         }
 
-        const hasBench = caps.some((c) => c.capsule_id === DEMO_BENCH_CAPSULE_ID);
-        const hasShop = caps.some((c) => c.capsule_id === DEMO_SHOPPING_CAPSULE_ID);
         const anchorIds =
-          hasBench && hasShop
-            ? [DEMO_BENCH_CAPSULE_ID, DEMO_SHOPPING_CAPSULE_ID]
-            : [caps[0].capsule_id, caps[caps.length - 1].capsule_id];
+          caps.length >= 2
+            ? [caps[caps.length - 2].capsule_id, caps[caps.length - 1].capsule_id]
+            : [caps[0].capsule_id];
 
         const gap: GapMark = {
           gap_id: this.nextId('GAP'),
@@ -1432,7 +1405,7 @@ export class BrowserMockIpcEngine {
         const cid = String(args.capsuleId);
         const cap = this.db.capsules.find((c) => c.capsule_id === cid)!;
         let drafts: SplitDraftItem[];
-        if (cid === DEMO_LONG_CAPSULE_ID) {
+        if (cid === DEMO_CARD_1_ID) {
           drafts = deepClone(LONG_CAPSULE_SPLIT_DRAFTS);
         } else {
           const parts = cap.raw_content
