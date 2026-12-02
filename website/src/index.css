@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@source "../../03-产品开发阶段/FuWrite/frontend/src";
+@import "@fuwrite/index.css";
+
+/* Landing page typography & motion extensions (strictly sharing FuWrite tokens) */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Improve secondary muted text readability on dark surfaces for landing & demo chrome */
+[data-theme="dark"] {
+  --text-muted: #9aa5b8;
+  --text-secondary: #cbd5e1;
+}
+
+.landing-dot-grid {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Tactile spring entrance for Hero Interactive Stage cards */
+@keyframes stageCardDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes stageLineDraw {
+  from {
+    stroke-dashoffset: 320;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes stagePulseFlow {
+  0% {
+    stroke-dashoffset: 340;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -40;
+    opacity: 0;
+  }
+}
+
+.stage-card-enter {
+  animation: stageCardDrop 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stage-line-draw {
+  stroke-dasharray: 320;
+  animation: stageLineDraw 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.stage-pulse-flow {
+  stroke-dasharray: 46 300;
+  animation: stagePulseFlow 1500ms cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-card-enter,
+  .stage-line-draw,
+  .stage-pulse-flow {
+    animation: none !important;
+  }
+}

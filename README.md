@@ -48,6 +48,8 @@
 │       ├── docs/                             # Product Spec、Feature Specs、架构与验证记录
 │       ├── evals/                            # F001–F007 及产品级验收用例
 │       └── THIRD_PARTY_LICENSES.md           # 第三方开源许可证声明
+├── website/                                  # 宣传页与 7 幕新手引导网页预览工程
+│   └── FuWrite-宣传与网页预览.html             # 单文件自包含 HTML 成品（双击即开 / 可直接发 WorkBuddy）
 └── FU-Init-一键项目初始化/                     # 随仓打包的项目初始化工具链（设计 + 开发阶段完整目录）
     ├── 02-product-design-产品设计阶段/
     └── 03-product-dev-产品开发阶段/
