@@ -3,6 +3,7 @@ import { Download, Feather, Moon, Play, Sun } from 'lucide-react';
 import authorAvatar from '../assets/author-fufu.jpg';
 import coverImage from '../assets/fuwrite-cover.png';
 import { GITHUB_RELEASES_URL } from '../constants';
+import { LandingBackdrop } from './LandingBackdrop';
 
 interface LandingPageProps {
   theme: 'light' | 'dark';
@@ -21,11 +22,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 }) => {
   return (
     <div
-      className="flex min-h-screen flex-col transition-colors"
+      className="relative isolate flex min-h-screen flex-col overflow-x-hidden transition-colors"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
+      <LandingBackdrop />
+
       {/* Quiet top bar: brand mark left, author credit + theme toggle right */}
-      <header className="mx-auto flex h-14 w-full max-w-[1200px] shrink-0 items-center justify-between px-6 sm:px-10">
+      <header className="relative z-10 mx-auto flex h-14 w-full max-w-[1200px] shrink-0 items-center justify-between px-6 sm:px-10">
         <a
           href="#/"
           className="inline-flex items-center gap-2 text-[15px] font-medium tracking-tight"
@@ -70,7 +73,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       {/* Single-Screen Gallery Composition: fits 100% inside one MacBook viewport with zero clipping */}
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col items-center justify-center px-6 pb-6 pt-3 sm:px-10 sm:pb-8 sm:pt-4">
+      <main className="relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 flex-col items-center justify-center px-6 pb-6 pt-3 sm:px-10 sm:pb-8 sm:pt-4">
         <div className="gallery-reveal mx-auto max-w-2xl shrink-0 text-center">
           <h1
             className="text-3xl font-medium tracking-[-0.025em] sm:text-[44px] sm:leading-[1.15]"

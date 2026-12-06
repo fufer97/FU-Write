@@ -32,6 +32,15 @@ body {
   background-size: 24px 24px;
 }
 
+/* Landing backdrop: app canvas dot grid, quiet behind the headline, fading out toward the edges */
+.landing-dot-field {
+  background-image: radial-gradient(circle, var(--dot-grid) 1.1px, transparent 1.2px);
+  background-size: 24px 24px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, rgba(0, 0, 0, 0.35) 0%, #000 46%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, rgba(0, 0, 0, 0.35) 0%, #000 46%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
+}
+
 /* Single crisp entrance on load (unslop motion pass: ease-out, no bounce, no loops) */
 @keyframes galleryReveal {
   from {
