@@ -154,7 +154,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
       {/* Main Hero Composition */}
       <main className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center lg:flex-row lg:items-center lg:pb-10 lg:pl-14 lg:pr-12 lg:pt-2 xl:pl-16 xl:pr-12">
         {/* Left Column: Feather Brand Lockup + Subtitle + 2 Pill Actions */}
-        <section className="relative z-40 px-6 pb-10 pt-6 sm:px-10 lg:w-[31%] lg:shrink-0 lg:px-0 lg:pb-8 lg:pr-6 lg:pt-0 xl:w-[29%]">
+        <section className="relative z-40 px-6 pb-7 pt-4 sm:px-10 lg:w-[31%] lg:shrink-0 lg:px-0 lg:pb-8 lg:pr-6 lg:pt-0 xl:w-[29%]">
           <div className="gallery-reveal max-w-[360px]">
             <h1 className="inline-flex items-center gap-3 text-[40px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#0f172a] sm:text-[48px] xl:text-[54px]">
               <Feather
@@ -192,54 +192,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
           </div>
         </section>
 
-        {/* Right Showcase Stage: Full Uncropped FuWrite Window tucked slightly behind Torn Edge + Foreground Clouds */}
-        <section className="relative z-20 flex-1 lg:pl-2">
-          {/* Mobile horizontal organic hand-torn paper + sky backdrop */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden lg:hidden"
-          >
-            <img
-              src={skyCloudsBg}
-              alt=""
-              className="h-full w-full object-cover object-center select-none"
-              draggable={false}
-            />
-            <svg
-              className="absolute inset-x-0 -top-px h-11 w-full overflow-visible"
-              viewBox="0 0 800 50"
-              preserveAspectRatio="none"
-            >
-              <defs>
-                <filter id="torn-paper-shadow-h" x="-2%" y="4%" width="104%" height="145%">
-                  <feDropShadow
-                    dx="0"
-                    dy="3.5"
-                    stdDeviation="3.5"
-                    floodColor="#0c2654"
-                    floodOpacity="0.22"
-                  />
-                </filter>
-              </defs>
-              <path
-                d={TORN_HORIZONTAL_FIBER}
-                fill="#e5e9f0"
-                filter="url(#torn-paper-shadow-h)"
-              />
-              <path d={TORN_HORIZONTAL_PATH} fill="#f7f8fa" />
-            </svg>
-          </div>
-
-          <div className="relative z-20 px-5 pb-14 pt-12 sm:px-10 lg:px-0 lg:py-0">
-            {/* Stage wrapper so foreground cloud puffs stay anchored to the window's bottom-right rim at every viewport height */}
+        {/* Right Showcase Stage: Full Uncropped FuWrite Window (sits on white paper on mobile; bridges torn seam + foreground clouds on desktop) */}
+        <section className="relative z-20 lg:flex-1 lg:pl-2">
+          <div className="relative z-20 px-5 pb-8 pt-2 sm:px-10 lg:px-0 lg:py-0">
+            {/* Stage wrapper so foreground cloud puffs stay anchored to the window's bottom-right rim on desktop */}
             <div className="relative mx-auto w-full max-w-[936px] lg:ml-auto lg:mr-0">
-              {/* Crisp Full-Frame FuWrite macOS App Window — 100% opaque & uncropped, gently bridging the torn seam */}
+              {/* Crisp Full-Frame FuWrite macOS App Window — 100% opaque & uncropped */}
               <div
-                className="relative z-20 w-full overflow-hidden rounded-2xl border border-white/85 bg-white"
-                style={{
-                  boxShadow:
-                    '0 28px 72px rgba(10, 38, 86, 0.24), 0 8px 22px rgba(10, 38, 86, 0.10)',
-                }}
+                className="relative z-20 w-full overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-[0_14px_38px_rgba(15,23,42,0.10),0_4px_12px_rgba(15,23,42,0.05)] lg:border-white/85 lg:shadow-[0_28px_72px_rgba(10,38,86,0.24),0_8px_22px_rgba(10,38,86,0.10)]"
               >
                 <img
                   src={coverImage}
@@ -249,10 +209,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
                 />
               </div>
 
-              {/* Window-anchored drifting sunlit foreground cloud puff kissing the bottom / bottom-right corner */}
+              {/* Desktop-only window-anchored drifting sunlit foreground cloud puff kissing the bottom / bottom-right corner */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-10 -right-7 z-30 w-[68%] select-none sm:-bottom-12 sm:-right-10 lg:-bottom-16 lg:-right-14 lg:w-[64%]"
+                className="pointer-events-none absolute -bottom-16 -right-14 z-30 hidden w-[64%] select-none lg:block"
               >
                 <img
                   src={cloudForeground}
@@ -266,6 +226,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
           </div>
         </section>
       </main>
+
+      {/* Mobile bottom ~10% sunlit clouds & sky band beneath an organic horizontal hand-torn edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none relative mt-auto h-[10.5vh] min-h-[84px] max-h-[112px] w-full shrink-0 overflow-hidden lg:hidden"
+      >
+        <img
+          src={skyCloudsBg}
+          alt=""
+          className="h-full w-full object-cover object-[center_78%] select-none"
+          draggable={false}
+        />
+        <svg
+          className="absolute inset-x-0 -top-px h-7 w-full overflow-visible"
+          viewBox="0 0 800 50"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <filter id="torn-paper-shadow-h" x="-2%" y="4%" width="104%" height="145%">
+              <feDropShadow
+                dx="0"
+                dy="3"
+                stdDeviation="3"
+                floodColor="#0c2654"
+                floodOpacity="0.20"
+              />
+            </filter>
+          </defs>
+          <path
+            d={TORN_HORIZONTAL_FIBER}
+            fill="#e5e9f0"
+            filter="url(#torn-paper-shadow-h)"
+          />
+          <path d={TORN_HORIZONTAL_PATH} fill="#f7f8fa" />
+        </svg>
+      </div>
 
       {/* Subtle ambient bottom-right cloud cushion anchoring taller desktop viewports */}
       <div
