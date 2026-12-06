@@ -22,13 +22,41 @@ import type { ConfirmOptions } from './ConfirmDialog';
 import { CopilotSprite } from './CopilotSprite';
 import { playSound } from '../utils/sound';
 
-type SettingsTab = 'model' | 'relwords' | 'general';
+type SettingsTab = 'model' | 'relwords' | 'tags' | 'general';
+
+/** Compact iOS-style switch used by the 2 canvas/article behaviour settings */
+const SwitchRow: React.FC<{
+  label: string;
+  checked: boolean;
+  onChange: (next: boolean) => void;
+}> = ({ label, checked, onChange }) => (
+  <div className="flex items-center justify-between">
+    <span className="text-[13px]" style={{ color: 'var(--text-primary)' }}>
+      {label}
+    </span>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className="relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors"
+      style={{ backgroundColor: checked ? 'var(--accent)' : 'var(--border-strong)' }}
+    >
+      <span
+        className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left]"
+        style={{ left: checked ? 18 : 2 }}
+      />
+    </button>
+  </div>
+);
 
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
   store: FuWriteStore;
   onRequestConfirm: (opts: ConfirmOptions) => void;
+  onReplayOnboarding?: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -36,6 +64,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   store,
   onRequestConfirm,
+  onReplayOnboarding,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('model');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -238,6 +267,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               [
                 ['model', '模型'],
                 ['relwords', '关系词'],
+                ['tags', '标签管理'],
                 ['general', '通用'],
               ] as const
             ).map(([k, label]) => (
@@ -608,8 +638,84 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
+          {tab === 'tags' && (
+            <div className="space-y-1.5">
+              {store.state.tags.length === 0 && (
+                <p className="py-6 text-center text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
+                  暂无标签
+                </p>
+              )}
+              {store.state.tags.map((tg) => {
+                const usedBy = store.state.capsules.filter(
+                  (c) => c.status === 'ACTIVE' && c.tag_ids.includes(tg.tag_id)
+                ).length;
+                return (
+                  <div
+                    key={tg.tag_id}
+                    className="flex items-center justify-between rounded-[12px] border px-3 py-2"
+                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-canvas)' }}
+                  >
+                    <span className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text-primary)' }}>
+                      {tg.name}
+                      <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                        {usedBy} 张卡片
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`删除标签 ${tg.name}`}
+                      onClick={() =>
+                        onRequestConfirm({
+                          title: `删除标签「${tg.name}」`,
+                          content: `仅从 ${usedBy} 张卡片上移除该标签，卡片本身不会被删除。`,
+                          confirmLabel: '删除标签',
+                          onConfirm: () => void store.deleteTag(tg.tag_id),
+                        })
+                      }
+                      className="cursor-pointer rounded-lg p-1.5 hover:bg-[var(--bg-surface-hover)]"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {tab === 'general' && (
             <div className="space-y-4">
+              {/* Canvas / article behaviour */}
+              <SwitchRow
+                label="自动调整画布比例"
+                checked={pref.auto_fit_canvas}
+                onChange={(next) => void store.updatePref({ auto_fit_canvas: next })}
+              />
+              <SwitchRow
+                label="成文区自动展开"
+                checked={pref.auto_expand_article}
+                onChange={(next) => void store.updatePref({ auto_expand_article: next })}
+              />
+
+              {onReplayOnboarding && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[13px]" style={{ color: 'var(--text-primary)' }}>
+                    新手引导
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onReplayOnboarding();
+                    }}
+                    className="flex cursor-pointer items-center gap-1 whitespace-nowrap shrink-0 rounded-lg border px-2.5 py-1 text-[12px] hover:bg-[var(--bg-surface-hover)]"
+                    style={{ borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
+                  >
+                    <RotateCcw size={12} />
+                    重新体验
+                  </button>
+                </div>
+              )}
               {/* Theme mode */}
               <div className="flex items-center justify-between">
                 <span className="text-[13px]" style={{ color: 'var(--text-primary)' }}>

@@ -205,7 +205,10 @@ CREATE TABLE IF NOT EXISTS app_prefs (
     theme_mode TEXT NOT NULL DEFAULT 'light',
     sound_enabled INTEGER NOT NULL DEFAULT 1,
     trash_retention_days INTEGER NOT NULL DEFAULT 30,
-    api_timeout_sec INTEGER NOT NULL DEFAULT 30
+    api_timeout_sec INTEGER NOT NULL DEFAULT 30,
+    auto_fit_canvas INTEGER NOT NULL DEFAULT 1,
+    auto_expand_article INTEGER NOT NULL DEFAULT 0,
+    onboarding_completed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS trash_items (

@@ -1,19 +1,45 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, MousePointerClick } from 'lucide-react';
-import type { useFuWriteStore } from '@fuwrite/store/useFuWriteStore';
-import {
-  DEMO_AUTO_CARDS,
-  DEMO_CARD_2_TEXT,
-  DEMO_MAIN_TOPIC_ID,
-} from './bookSeed';
+import type { FuWriteStore } from '../store/useFuWriteStore';
 
-export const GITHUB_RELEASES_URL = 'https://github.com/fufer97/FU-Write/releases/latest';
-export const GITHUB_REPO_URL = 'https://github.com/fufer97/FU-Write';
+export const ONBOARDING_TOPIC_TITLE = '现代 Agent 与 Harness 工程';
 
-type StoreType = ReturnType<typeof useFuWriteStore>;
+export const ONBOARDING_CARD_1 = {
+  raw_content:
+    '现代 Agent 可以用一个公式概括：Agent = LLM + 上下文 + 工具。LLM 负责理解与决策，上下文是当前视野，工具则是连接真实世界的感官和手脚。',
+  tag_names: ['Agent基础', '上下文工程'],
+  pos_x: 84,
+  pos_y: 112,
+};
 
-interface GuidedDirectorOverlayProps {
-  store: StoreType;
+export const ONBOARDING_CARD_2_TEXT =
+  '落实到生产代码，Agent = Model + Harness。Harness 负责上下文、工具、约束、验证与纠正，才是模型之外真正的竞争力。';
+
+export const ONBOARDING_AUTO_CARDS: Array<{
+  raw_content: string;
+  tag_names: string[];
+  pos_x: number;
+  pos_y: number;
+}> = [
+  {
+    raw_content:
+      '两套客服应用用了同一个模型，都答复“已经退款”。第一套只保存了这句话，第二套却能调出支付回执——模型生成一句话和系统改变状态，必须分别核实。',
+    tag_names: ['Harness工程', '案例'],
+    pos_x: 84,
+    pos_y: 332,
+  },
+  {
+    raw_content:
+      'LangChain 在 Terminal Bench 2.0 固定使用同一模型，仅靠打磨 Harness 自检与纠错机制，得分就从 52.8% 提到 66.5%，排名冲进前五。',
+    tag_names: ['数据', '案例'],
+    pos_x: 424,
+    pos_y: 332,
+  },
+];
+
+interface OnboardingGuideProps {
+  store: FuWriteStore;
+  topicId: string | null;
   active: boolean;
   onDismiss: () => void;
 }
@@ -27,13 +53,13 @@ interface RectBox {
 
 type GuideStep =
   | 'dblclick_canvas' // Step 1+2: 1 card on canvas -> prompt double-click canvas
-  | 'editor_typing' // Step 3a: CapsuleEditorCard opened -> loading + typewriter fill
+  | 'editor_typing' // Step 3a: CapsuleEditorCard opened -> loading + typewriter auto-fill
   | 'editor_save' // Step 3b: Typewriter finished -> highlight Save button
   | 'connect_cards' // Step 4a: 2nd card saved -> prompt drag link between cards
-  | 'pick_relation' // Step 4b: Link dropped -> RelationWordPopover open -> pick relation
-  | 'auto_adding' // Step 5: Auto-insert remaining 2 cards
-  | 'click_ai_link' // Step 6: Highlight AI 关联 button
-  | 'click_generate'; // Step 7: Highlight 生成文章 button -> article ready -> guide ends
+  | 'pick_relation' // Step 4b: Link dropped -> RelationWordPopover open -> pick relation word
+  | 'auto_adding' // Step 5: Automatically add remaining 2 cards
+  | 'click_ai_link' // Step 6: Highlight 「AI 关联」 button
+  | 'click_generate'; // Step 7: Highlight 「生成文章」 button -> article shown -> guide ends
 
 function findVisibleButtonByText(keyword: string): HTMLElement | null {
   const buttons = Array.from(document.querySelectorAll<HTMLElement>('button'));
@@ -56,7 +82,7 @@ function findRelationPopover(): HTMLElement | null {
   return glassNodes.find((el) => Boolean(el.querySelector('form'))) ?? null;
 }
 
-/** Find all visible capsule card elements on LogicCanvas */
+/** Find all visible capsule card bounding boxes on LogicCanvas */
 function findAllCanvasCardRects(): DOMRect[] {
   const cards = Array.from(document.querySelectorAll<HTMLElement>('main div.group')).filter((el) => {
     const hasAnchor = Boolean(el.querySelector('button[aria-label="向右连线"]'));
@@ -65,6 +91,17 @@ function findAllCanvasCardRects(): DOMRect[] {
     return r.width > 80 && r.height > 40;
   });
   return cards.map((c) => c.getBoundingClientRect());
+}
+
+/** Find the visible dot-grid canvas area (excludes sidebar, top toolbar, and right workbench) */
+function findCanvasViewportRect(): DOMRect | null {
+  const canvasEl = document.querySelector<HTMLElement>('main .canvas-dot-grid');
+  if (canvasEl) {
+    const r = canvasEl.getBoundingClientRect();
+    if (r.width > 120 && r.height > 120) return r;
+  }
+  const mainEl = document.querySelector<HTMLElement>('main');
+  return mainEl ? mainEl.getBoundingClientRect() : null;
 }
 
 function setReactTextareaValue(el: HTMLTextAreaElement, value: string): void {
@@ -93,15 +130,19 @@ function padRect(r: DOMRect, pad: number, vw: number, vh: number): RectBox {
   };
 }
 
+/**
+ * Dynamically computes tooltip position beside the target cutout using the actual
+ * measured tooltip dimensions and live viewport bounds — guaranteed zero overlap.
+ */
 function computeTooltipPosition(
   rect: RectBox,
   vw: number,
   vh: number,
+  tipW: number,
+  tipH: number,
   preferred: 'bottom' | 'right' | 'top' | 'left' = 'bottom'
 ): { top: number; left: number } {
-  const tipW = 272;
-  const tipH = 92;
-  const gap = 18;
+  const gap = 16;
   const margin = 12;
 
   const fitsBottom = rect.top + rect.height + gap + tipH + margin <= vh;
@@ -145,14 +186,27 @@ function computeTooltipPosition(
     }
   }
 
+  // Fallback inside viewport without overlapping target vertically if possible
+  const topFallback =
+    rect.top > vh - (rect.top + rect.height)
+      ? Math.max(margin, rect.top - gap - tipH)
+      : Math.min(vh - tipH - margin, rect.top + rect.height + gap);
   return {
-    top: Math.max(margin, Math.min(vh - tipH - margin, rect.top + rect.height + gap)),
-    left: Math.max(margin, Math.min(vw - tipW - margin, rect.left)),
+    top: topFallback,
+    left: Math.max(margin, Math.min(vw - tipW - margin, rect.left + rect.width / 2 - tipW / 2)),
   };
 }
 
-export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
+/**
+ * Shared 7-step semi-transparent spotlight onboarding guide for both Mac App and Web Demo.
+ * - 4-panel semi-transparent dim mask keeps surroundings visible yet clearly dimmed
+ * - Target cutout is 100% open & clickable (no event obstruction)
+ * - Every highlight & tooltip is dynamically calculated from live DOM bounding rects
+ *   and re-measured on window resize / layout shifts (zero hardcoded screen coordinates)
+ */
+export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   store,
+  topicId,
   active,
   onDismiss,
 }) => {
@@ -161,7 +215,13 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
   const [step, setStep] = useState<GuideStep>('dblclick_canvas');
   const [typingPhase, setTypingPhase] = useState<'idle' | 'loading' | 'typing' | 'done'>('idle');
   const [spotlight, setSpotlight] = useState<RectBox | null>(null);
-  const [viewport, setViewport] = useState({ vw: window.innerWidth, vh: window.innerHeight });
+  const [viewport, setViewport] = useState(() => ({
+    vw: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    vh: typeof window !== 'undefined' ? window.innerHeight : 900,
+  }));
+
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const [tipSize, setTipSize] = useState({ w: 268, h: 88 });
 
   const autoAddStartedRef = useRef(false);
   const typingStartedRef = useRef(false);
@@ -169,23 +229,43 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
   const storeRef = useRef(store);
   storeRef.current = store;
 
+  // Reset internal onboarding machine whenever re-activated
+  useEffect(() => {
+    if (active) {
+      setStep('dblclick_canvas');
+      setTypingPhase('idle');
+      autoAddStartedRef.current = false;
+      typingStartedRef.current = false;
+      relationPopoverSeenRef.current = false;
+    }
+  }, [active, topicId]);
+
+  const activeTopicId = topicId ?? state.activeTopicId;
+
   const mainCaps = state.capsules.filter(
-    (c) => c.topic_id === DEMO_MAIN_TOPIC_ID && c.status === 'ACTIVE' && !c.is_folded_origin
+    (c) => c.topic_id === activeTopicId && c.status === 'ACTIVE' && !c.is_folded_origin
   );
   const mainLinks = state.links.filter(
-    (l) => l.topic_id === DEMO_MAIN_TOPIC_ID && l.confirm_status !== 'DISCONNECTED'
+    (l) => l.topic_id === activeTopicId && l.confirm_status !== 'DISCONNECTED'
   );
-  const mainDoc = state.articleDocs.find((d) => d.topic_id === DEMO_MAIN_TOPIC_ID);
-  const hasArticle = Boolean(mainDoc && mainDoc.spans.length > 0);
+  const mainDoc = state.articleDocs.find((d) => d.topic_id === activeTopicId);
+  const hasArticle = Boolean(mainDoc && mainDoc.plain_markdown.trim().length > 0);
 
-  // Track viewport size
+  // Measure actual tooltip size dynamically whenever step text changes
   useEffect(() => {
-    const onResize = () => setViewport({ vw: window.innerWidth, vh: window.innerHeight });
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    const el = tooltipRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      setTipSize((prev) =>
+        Math.abs(prev.w - r.width) > 1 || Math.abs(prev.h - r.height) > 1
+          ? { w: Math.ceil(r.width), h: Math.ceil(r.height) }
+          : prev
+      );
+    }
+  }, [step, typingPhase, viewport.vw, viewport.vh]);
 
-  // Toggle permanent anchor visibility class during Step 4
+  // Toggle permanent magnetic anchor visibility during Step 4
   useEffect(() => {
     const show = active && step === 'connect_cards';
     document.body.classList.toggle('guide-show-anchors', show);
@@ -194,7 +274,14 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
     };
   }, [active, step]);
 
-  // Step 3: Loading animation -> Typewriter effect when CapsuleEditorCard opens
+  // If BYOK overlay pops up on Mac (e.g. user hasn't configured an API key yet), gracefully end guide so modal isn't dimmed
+  useEffect(() => {
+    if (active && state.byokOverlayOpen) {
+      onDismiss();
+    }
+  }, [active, state.byokOverlayOpen, onDismiss]);
+
+  // Step 3: Loading animation -> Typewriter auto-fill when CapsuleEditorCard opens
   useEffect(() => {
     if (!active || step !== 'editor_typing') return;
     if (typingStartedRef.current) return;
@@ -216,7 +303,7 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
       }
 
       setTypingPhase('typing');
-      const chars = Array.from(DEMO_CARD_2_TEXT);
+      const chars = Array.from(ONBOARDING_CARD_2_TEXT);
       let idx = 0;
 
       typeTimer = window.setInterval(() => {
@@ -247,9 +334,9 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
     };
   }, [active, step]);
 
-  // Step 5: Automatically insert remaining 2 cards (zero user input), then advance to Step 6
+  // Step 5: Automatically insert remaining 2 cards (zero manual creation), then advance to Step 6
   useEffect(() => {
-    if (!active || step !== 'auto_adding') return;
+    if (!active || step !== 'auto_adding' || !activeTopicId) return;
     if (autoAddStartedRef.current) return;
     autoAddStartedRef.current = true;
 
@@ -257,10 +344,10 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
     const run = async () => {
       await new Promise((r) => window.setTimeout(r, 240));
       if (cancelled) return;
-      for (const card of DEMO_AUTO_CARDS) {
+      for (const card of ONBOARDING_AUTO_CARDS) {
         if (cancelled) return;
         await storeRef.current.createCapsule({
-          topic_id: DEMO_MAIN_TOPIC_ID,
+          topic_id: activeTopicId,
           raw_content: card.raw_content,
           tag_names: card.tag_names,
           source_type: 'CANVAS',
@@ -273,7 +360,7 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
       window.setTimeout(() => {
         document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]')?.click();
       }, 120);
-      await new Promise((r) => window.setTimeout(r, 560));
+      await new Promise((r) => window.setTimeout(r, 540));
       if (!cancelled) {
         setStep('click_ai_link');
       }
@@ -283,25 +370,27 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [active, step]);
+  }, [active, step, activeTopicId]);
 
-  // State-driven step transitions & pixel-exact live DOM spotlight tracking
+  // Dynamic live DOM tracking + ResizeObserver + window resize recomputation
   useEffect(() => {
     if (!active) {
       setSpotlight(null);
       return;
     }
 
-    const tick = () => {
+    const computeSpotlight = () => {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
+      setViewport((prev) => (prev.vw === vw && prev.vh === vh ? prev : { vw, vh }));
+
       const editorShell = document.querySelector<HTMLElement>('.capsule-focus-shell');
       const editorTextarea = editorShell?.querySelector<HTMLTextAreaElement>(
         'textarea[placeholder="写下这条灵感…"]'
       );
       const relPopover = findRelationPopover();
 
-      // 1) Detect step transitions driven by real user actions
+      // 1) State transitions driven by real user interaction
       if (step === 'dblclick_canvas') {
         if (mainCaps.length >= 2) {
           setStep('connect_cards');
@@ -356,28 +445,49 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
         }
       }
 
-      // 2) Compute pixel-exact spotlight cutout rect (generous padding so zero edges clip)
+      // 2) Dynamically compute spotlight cutout from actual DOM element positions & sizes
+      const canvasRect = findCanvasViewportRect();
+
       if (step === 'dblclick_canvas') {
         const cardRects = findAllCanvasCardRects();
-        const card1Rect = cardRects[0];
-        const mainEl = document.querySelector<HTMLElement>('main');
-        const mainRect = mainEl?.getBoundingClientRect();
-        if (card1Rect && mainRect) {
-          const left = Math.min(card1Rect.right + 44, mainRect.right - 340);
-          const top = Math.max(mainRect.top + 88, card1Rect.top - 8);
-          setSpotlight({
-            left: Math.max(mainRect.left + 20, Math.round(left)),
-            top: Math.round(top),
-            width: 300,
-            height: 170,
-          });
-        } else if (mainRect) {
-          setSpotlight({
-            left: Math.round(mainRect.left + 380),
-            top: Math.round(mainRect.top + 140),
-            width: 300,
-            height: 170,
-          });
+        const card1 = cardRects[0];
+        if (canvasRect) {
+          const pad = 20;
+          const availRight = card1 ? canvasRect.right - card1.right - 36 : canvasRect.width * 0.45;
+          const availBelow = card1 ? canvasRect.bottom - card1.bottom - 36 : canvasRect.height * 0.45;
+
+          if (card1 && availRight >= 170) {
+            // Dynamically place to the right of Card #1, clamped cleanly inside canvasRect
+            const boxW = Math.max(150, Math.min(280, Math.floor(availRight - pad)));
+            const boxH = Math.max(120, Math.min(170, Math.floor(canvasRect.height - 96)));
+            const left = Math.round(card1.right + 28);
+            const top = Math.round(
+              Math.max(
+                canvasRect.top + 16,
+                Math.min(canvasRect.bottom - boxH - 16, card1.top)
+              )
+            );
+            setSpotlight({ left, top, width: boxW, height: boxH });
+          } else if (card1 && availBelow >= 130) {
+            // Narrow/non-fullscreen window fallback: place directly below Card #1 inside canvasRect
+            const boxW = Math.max(180, Math.min(Math.round(card1.width), Math.floor(canvasRect.width - 32)));
+            const boxH = Math.max(110, Math.min(160, Math.floor(availBelow - pad)));
+            const left = Math.round(
+              Math.max(canvasRect.left + 16, Math.min(canvasRect.right - boxW - 16, card1.left))
+            );
+            const top = Math.round(card1.bottom + 24);
+            setSpotlight({ left, top, width: boxW, height: boxH });
+          } else {
+            // Center of available canvas viewport
+            const boxW = Math.max(160, Math.min(280, Math.floor(canvasRect.width * 0.48)));
+            const boxH = Math.max(120, Math.min(168, Math.floor(canvasRect.height * 0.36)));
+            setSpotlight({
+              left: Math.round(canvasRect.left + (canvasRect.width - boxW) / 2),
+              top: Math.round(canvasRect.top + (canvasRect.height - boxH) / 2),
+              width: boxW,
+              height: boxH,
+            });
+          }
         }
       } else if (step === 'editor_typing') {
         if (editorShell) {
@@ -391,29 +501,22 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
       } else if (step === 'connect_cards') {
         const cardRects = findAllCanvasCardRects();
         if (cardRects.length >= 2) {
-          const pad = 32;
+          const pad = 30;
           const left = Math.max(4, Math.floor(Math.min(...cardRects.map((r) => r.left)) - pad));
           const top = Math.max(4, Math.floor(Math.min(...cardRects.map((r) => r.top)) - pad));
           const right = Math.min(vw - 4, Math.ceil(Math.max(...cardRects.map((r) => r.right)) + pad));
           const bottom = Math.min(vh - 4, Math.ceil(Math.max(...cardRects.map((r) => r.bottom)) + pad));
-          setSpotlight({ top, left, width: right - left, height: bottom - top });
+          setSpotlight({ top, left, width: Math.max(48, right - left), height: Math.max(48, bottom - top) });
         } else if (cardRects.length === 1) {
-          setSpotlight(padRect(cardRects[0], 32, vw, vh));
+          setSpotlight(padRect(cardRects[0], 30, vw, vh));
         }
       } else if (step === 'pick_relation') {
         if (relPopover) {
           setSpotlight(padRect(relPopover.getBoundingClientRect(), 14, vw, vh));
         }
       } else if (step === 'auto_adding') {
-        const mainEl = document.querySelector<HTMLElement>('main');
-        const r = mainEl?.getBoundingClientRect();
-        if (r) {
-          setSpotlight({
-            top: Math.round(r.top + 52),
-            left: Math.round(r.left + 12),
-            width: Math.max(300, Math.round(r.width - 260)),
-            height: Math.max(240, Math.round(r.height - 64)),
-          });
+        if (canvasRect) {
+          setSpotlight(padRect(canvasRect, -8, vw, vh));
         }
       } else if (step === 'click_ai_link') {
         const btn = findVisibleButtonByText('AI 关联');
@@ -428,9 +531,25 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
       }
     };
 
-    tick();
-    const timer = window.setInterval(tick, 90);
-    return () => window.clearInterval(timer);
+    computeSpotlight();
+
+    const onResize = () => window.requestAnimationFrame(computeSpotlight);
+    window.addEventListener('resize', onResize);
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => window.requestAnimationFrame(computeSpotlight));
+      const mainEl = document.querySelector('main');
+      if (mainEl) ro.observe(mainEl);
+      ro.observe(document.body);
+    }
+
+    const timer = window.setInterval(computeSpotlight, 90);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+      window.clearInterval(timer);
+    };
   }, [active, step, mainCaps.length, mainLinks.length, hasArticle, state.aiBusyKind, onDismiss]);
 
   if (!active || !spotlight) return null;
@@ -490,12 +609,12 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
   };
 
   const meta = stepMeta[step];
-  const tipPos = computeTooltipPosition(spotlight, vw, vh, meta.preferred);
+  const tipPos = computeTooltipPosition(spotlight, vw, vh, tipSize.w, tipSize.h, meta.preferred);
   const dimBg = 'rgba(15, 23, 42, 0.42)';
 
   return (
     <>
-      {/* 4-Panel Semi-Transparent Backdrop (zero layout transition lag -> pixel-locked cutout!) */}
+      {/* 4-Panel Semi-Transparent Dim Backdrop: dims surroundings while leaving target 100% open & clickable */}
       <div
         aria-hidden="true"
         className="fixed left-0 top-0 z-40"
@@ -536,7 +655,6 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
           boxShadow: '0 0 0 4px rgba(15, 118, 110, 0.16)',
         }}
       >
-        {/* Step 2: Double-Click Animated Ripple Cue centered inside open canvas cutout */}
         {step === 'dblclick_canvas' && (
           <div className="pointer-events-none relative h-full w-full">
             <span
@@ -548,7 +666,7 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
               style={{ borderColor: 'var(--accent)', animationDelay: '0.45s' }}
             />
             <span
-              className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium shadow-sm"
+              className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium shadow-sm"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
             >
               <MousePointerClick className="h-3.5 w-3.5" />
@@ -558,11 +676,12 @@ export const GuidedDirectorOverlay: React.FC<GuidedDirectorOverlayProps> = ({
         )}
       </div>
 
-      {/* Floating Tooltip Bubble next to the target (never blocks target clicks) */}
+      {/* Floating Tooltip Bubble dynamically anchored next to target (never covers or blocks clicks) */}
       <div
+        ref={tooltipRef}
         role="dialog"
         aria-label="新手引导提示"
-        className="fixed z-50 w-[272px] rounded-xl border px-3.5 py-3 shadow-lg"
+        className="fixed z-50 w-[268px] max-w-[calc(100vw-24px)] rounded-xl border px-3.5 py-3 shadow-lg"
         style={{
           top: tipPos.top,
           left: tipPos.left,

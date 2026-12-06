@@ -304,12 +304,51 @@ fn f001_relwords_boundaries_reorder_reset_and_prefs() {
     assert_eq!(reset[0].word_id, "RW-SYS-01");
     assert_eq!(reset[0].label, "但是");
 
-    // Theme mode & sound prefs persist
-    let pref = update_app_pref(&conn, "/tmp", Some("dark"), Some(false), Some(45), Some(60)).unwrap();
+    // Theme mode, sound, auto_fit_canvas, auto_expand_article, onboarding prefs persist
+    let init_pref = crate::storage::settings::get_app_pref(&conn, "/tmp").unwrap();
+    assert!(init_pref.auto_fit_canvas);
+    assert!(!init_pref.auto_expand_article);
+    assert!(!init_pref.onboarding_completed);
+
+    let pref = update_app_pref(
+        &conn,
+        "/tmp",
+        Some("dark"),
+        Some(false),
+        Some(45),
+        Some(60),
+        Some(false),
+        Some(true),
+        Some(true),
+    )
+    .unwrap();
     assert_eq!(pref.theme_mode, "dark");
     assert!(!pref.sound_enabled);
     assert_eq!(pref.trash_retention_days, 45);
     assert_eq!(pref.api_timeout_sec, 60);
+    assert!(!pref.auto_fit_canvas);
+    assert!(pref.auto_expand_article);
+    assert!(pref.onboarding_completed);
+
+    // Tag deletion removes tag from capsules without deleting capsules
+    let tp = create_topic(&conn, "标签测试").unwrap();
+    let cap_with_tags = create_capsule(
+        &conn,
+        &tp.topic_id,
+        "保留卡片，仅删标签",
+        &["保留标签".to_string(), "待删标签".to_string()],
+        "CANVAS",
+        None,
+        None,
+    )
+    .unwrap();
+    let tags_before = crate::storage::workspace::list_tags(&conn).unwrap();
+    let del_tag = tags_before.iter().find(|t| t.name == "待删标签").unwrap();
+    let tags_after = crate::storage::settings::delete_tag(&conn, &del_tag.tag_id).unwrap();
+    assert!(!tags_after.iter().any(|t| t.tag_id == del_tag.tag_id));
+    let cap_after = get_capsule(&conn, &cap_with_tags.capsule_id).unwrap();
+    assert_eq!(cap_after.status, "ACTIVE");
+    assert_eq!(cap_after.tag_ids.len(), 1);
 }
 
 #[tokio::test]

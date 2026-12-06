@@ -7,15 +7,13 @@ import { ConfirmDialog, type ConfirmOptions } from '@fuwrite/components/ConfirmD
 import { InboxCanvas } from '@fuwrite/components/InboxCanvas';
 import { InPlaceByokOverlay } from '@fuwrite/components/InPlaceByokOverlay';
 import { LogicCanvas } from '@fuwrite/components/LogicCanvas';
+import { OnboardingGuide } from '@fuwrite/components/OnboardingGuide';
 import { SettingsModal } from '@fuwrite/components/SettingsModal';
 import { ToastViewport } from '@fuwrite/components/ToastViewport';
 import { WorkspaceSidebar } from '@fuwrite/components/WorkspaceSidebar';
+import { GITHUB_RELEASES_URL } from '../constants';
 import { DEMO_MAIN_TOPIC_ID } from './bookSeed';
 import { demoMockIpc } from './mockIpcEngine';
-import {
-  GITHUB_RELEASES_URL,
-  GuidedDirectorOverlay,
-} from './GuidedDirectorOverlay';
 
 // Register browser memory mock IPC synchronously before store mounts
 setIpcInvokerForTest(demoMockIpc.invoke);
@@ -175,15 +173,17 @@ const DemoWorkspaceInner: React.FC<{
           onClose={() => setSettingsOpen(false)}
           store={store}
           onRequestConfirm={setConfirmOptions}
+          onReplayOnboarding={onHardReset}
         />
         <InPlaceByokOverlay store={store} />
         <ConfirmDialog options={confirmOptions} onClose={() => setConfirmOptions(null)} />
         <ToastViewport toasts={store.state.toasts} onDismiss={store.dismissToast} />
       </div>
 
-      {/* Semi-transparent 4-panel spotlight onboarding overlay */}
-      <GuidedDirectorOverlay
+      {/* Shared 7-step semi-transparent spotlight onboarding overlay */}
+      <OnboardingGuide
         store={store}
+        topicId={DEMO_MAIN_TOPIC_ID}
         active={directorActive}
         onDismiss={() => setDirectorActive(false)}
       />
@@ -192,7 +192,12 @@ const DemoWorkspaceInner: React.FC<{
 };
 
 export const DemoApp: React.FC<DemoAppProps> = ({ onBackToLanding }) => {
-  const [sessionKey, setSessionKey] = useState(0);
+  // 【演示场景初始化】Every time entering Web Preview, synchronously reset mock DB
+  // to the fixed initial onboarding state (topic「现代 Agent 与 Harness 工程」with 1 card).
+  const [sessionKey, setSessionKey] = useState(() => {
+    demoMockIpc.reset();
+    return 1;
+  });
 
   const handleHardReset = () => {
     demoMockIpc.reset();

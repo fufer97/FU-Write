@@ -57,17 +57,17 @@ export const LONG_CAPSULE_SPLIT_DRAFTS: SplitDraftItem[] = [
   {
     id: 'DRAFT-1',
     suggested_text: '现代 Agent = LLM + 上下文 + 工具：LLM 是大脑，负责理解任务、规划步骤和选择行动。',
-    suggested_tags: ['Agent基础'],
+    suggested_tags: [],
   },
   {
     id: 'DRAFT-2',
     suggested_text: '上下文是 Agent 的当前决策视野，容纳指令、环境观测、用户记忆与任务进展。',
-    suggested_tags: ['上下文工程'],
+    suggested_tags: [],
   },
   {
     id: 'DRAFT-3',
     suggested_text: '工具是 Agent 的感官和手脚，负责读信息或执行动作，把模型和真实环境连成观测—行动闭环。',
-    suggested_tags: ['工具'],
+    suggested_tags: [],
   },
 ];
 
@@ -310,6 +310,9 @@ export function createInitialBookBootstrap(): BootstrapPayload {
       trash_retention_days: 30,
       api_timeout_sec: 30,
       data_dir_path: '浏览器内存沙盒',
+      auto_fit_canvas: true,
+      auto_expand_article: false,
+      onboarding_completed: false,
     },
     layout_snaps: [],
     auto_purged_count: 0,

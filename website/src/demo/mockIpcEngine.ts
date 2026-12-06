@@ -271,6 +271,18 @@ export class BrowserMockIpcEngine {
         return deepClone(this.db.rel_words) as unknown as T;
       }
 
+      case 'delete_tag': {
+        const tagId = String(args.tagId);
+        this.db.tags = this.db.tags.filter((t) => t.tag_id !== tagId);
+        // Only remove the tag from capsules; never delete any capsule
+        this.db.capsules.forEach((c) => {
+          if (c.tag_ids.includes(tagId)) {
+            c.tag_ids = c.tag_ids.filter((id) => id !== tagId);
+          }
+        });
+        return deepClone(this.db.tags) as unknown as T;
+      }
+
       case 'create_topic': {
         const title = String(args.title ?? '').trim() || '未命名主题';
         const topic: Topic = {
@@ -1404,9 +1416,17 @@ export class BrowserMockIpcEngine {
         await sleep(360);
         const cid = String(args.capsuleId);
         const cap = this.db.capsules.find((c) => c.capsule_id === cid)!;
+        // Strict parent tag inheritance: copy parent's exact tag names (or [] if parent has none)
+        const inheritedTagNames = cap.tag_ids
+          .map((tid) => this.db.tags.find((t) => t.tag_id === tid)?.name)
+          .filter((name): name is string => Boolean(name));
+
         let drafts: SplitDraftItem[];
         if (cid === DEMO_CARD_1_ID) {
-          drafts = deepClone(LONG_CAPSULE_SPLIT_DRAFTS);
+          drafts = deepClone(LONG_CAPSULE_SPLIT_DRAFTS).map((d) => ({
+            ...d,
+            suggested_tags: [...inheritedTagNames],
+          }));
         } else {
           const parts = cap.raw_content
             .split(/[。；！？]/)
@@ -1417,18 +1437,18 @@ export class BrowserMockIpcEngine {
               ? parts.slice(0, 4).map((p, idx) => ({
                   id: `DRAFT-${idx + 1}`,
                   suggested_text: `${p}。`,
-                  suggested_tags: [],
+                  suggested_tags: [...inheritedTagNames],
                 }))
               : [
                   {
                     id: 'DRAFT-1',
                     suggested_text: cap.raw_content.slice(0, Math.ceil(cap.raw_content.length / 2)),
-                    suggested_tags: [],
+                    suggested_tags: [...inheritedTagNames],
                   },
                   {
                     id: 'DRAFT-2',
                     suggested_text: cap.raw_content.slice(Math.ceil(cap.raw_content.length / 2)),
-                    suggested_tags: [],
+                    suggested_tags: [...inheritedTagNames],
                   },
                 ];
         }
@@ -1460,14 +1480,15 @@ export class BrowserMockIpcEngine {
           }
         });
 
+        // Strict parent tag inheritance: never invent extra tags; empty parent -> empty children
+        const inheritedTagIds = [...parent.tag_ids];
         const children: Capsule[] = drafts.map((d, idx) => {
-          const tagIds = d.suggested_tags.length > 0 ? this.ensureTags(d.suggested_tags) : [...parent.tag_ids];
           return {
             capsule_id: this.nextId('CP-SP'),
             topic_id: parent.topic_id,
             raw_content: d.suggested_text.trim(),
             char_count: d.suggested_text.trim().length,
-            tag_ids: tagIds,
+            tag_ids: [...inheritedTagIds],
             source_type: 'SPLIT',
             origin_capsule_id: parent.capsule_id,
             pos_x: parent.pos_x,

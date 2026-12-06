@@ -24,7 +24,7 @@ import {
 import { INBOX_TOPIC_ID, type FuWriteStore } from '../store/useFuWriteStore';
 import type { Capsule, GapMark, Link, Topic } from '../types/domain';
 import { computeReadingOrder } from '../utils/graph';
-import { CapsuleEditorCard } from './CapsuleEditorCard';
+import { CapsuleEditorCard, type CapsuleEditorCardHandle } from './CapsuleEditorCard';
 import { CopilotSprite } from './CopilotSprite';
 import { InboxDrawer } from './InboxDrawer';
 import {
@@ -63,6 +63,9 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
   const observerRef = useRef<ResizeObserver | null>(null);
 
   const [creatingAt, setCreatingAt] = useState<{ x: number; y: number } | null>(null);
+  const creatorRef = useRef<CapsuleEditorCardHandle>(null);
+  const editorRef = useRef<CapsuleEditorCardHandle>(null);
+  const autoFitDoneTopicRef = useRef<string | null>(null);
   const [editingCapId, setEditingCapId] = useState<string | null>(null);
   const [editingLink, setEditingLink] = useState<{ link: Link; x: number; y: number } | null>(null);
 
@@ -222,7 +225,7 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
         const mx = e.clientX - rect.left;
         const my = e.clientY - rect.top;
         setZoom((z) => {
-          const next = Math.min(1.5, Math.max(0.65, z * (1 - e.deltaY * 0.008)));
+          const next = Math.min(1.5, Math.max(0.25, z * (1 - e.deltaY * 0.008)));
           const ratio = next / z;
           setPan((p) => ({
             x: mx - (mx - p.x) * ratio,
@@ -338,8 +341,9 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
   // Blank canvas drag to pan
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || e.target !== e.currentTarget) return;
-    if (creatingAt) setCreatingAt(null);
-    if (editingCapId) setEditingCapId(null);
+    // Blank click while creating/editing: empty -> discard; has content/tags -> save (same as「保存」)
+    if (creatingAt) creatorRef.current?.handleBlankClick();
+    if (editingCapId) editorRef.current?.handleBlankClick();
     if (editingLink) setEditingLink(null);
 
     const startX = e.clientX;
@@ -360,8 +364,12 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
     if (isArchived || e.target !== e.currentTarget) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const x = Math.round((e.clientX - rect.left - pan.x) / zoom);
-    const y = Math.round((e.clientY - rect.top - pan.y) / zoom);
+    const maxScreenX = Math.max(16, rect.width - 324);
+    const maxScreenY = Math.max(16, rect.height - 220);
+    const screenX = Math.max(16, Math.min(maxScreenX, e.clientX - rect.left));
+    const screenY = Math.max(16, Math.min(maxScreenY, e.clientY - rect.top));
+    const x = Math.round((screenX - pan.x) / zoom);
+    const y = Math.round((screenY - pan.y) / zoom);
     setEditingCapId(null);
     setCreatingAt({ x, y });
   };
@@ -379,13 +387,28 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
     const maxY = Math.max(...topicCapsules.map((c) => c.pos_y + (heightMap[c.capsule_id] ?? 116)));
     const w = maxX - minX + 128;
     const h = maxY - minY + 128;
-    const nextZ = Math.min(1.05, Math.max(0.65, Math.min(rect.width / w, rect.height / h)));
+    // Zoom is clamped to (0, 100%]: never magnify above 100%
+    const nextZ = Math.min(1, Math.max(0.2, Math.min(rect.width / w, rect.height / h)));
     setZoom(nextZ);
     setPan({
       x: rect.width / 2 - ((minX + maxX) / 2) * nextZ,
       y: rect.height / 2 - ((minY + maxY) / 2) * nextZ,
     });
   }, [heightMap, topicCapsules]);
+
+  // Auto-fit camera once per topic entry (setting「自动调整画布比例」, default ON, zoom <= 100%)
+  useEffect(() => {
+    autoFitDoneTopicRef.current = null;
+  }, [topic.topic_id]);
+
+  useEffect(() => {
+    if (!store.state.appPref.auto_fit_canvas) return;
+    if (autoFitDoneTopicRef.current === topic.topic_id) return;
+    if (topicCapsules.length === 0) return;
+    if (!topicCapsules.every((c) => heightMap[c.capsule_id])) return;
+    autoFitDoneTopicRef.current = topic.topic_id;
+    fitView();
+  }, [fitView, heightMap, store.state.appPref.auto_fit_canvas, topic.topic_id, topicCapsules]);
 
   const handleDropFromInboxDrawer = useCallback(
     (cap: Capsule, clientX: number, clientY: number) => {
@@ -587,7 +610,20 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
 
           {/* Folded Parent Originals (F007) */}
           {foldedOriginCaps.map((cap) => (
-            <FoldedOriginCard key={cap.capsule_id} capsule={cap} />
+            <FoldedOriginCard
+              key={cap.capsule_id}
+              capsule={cap}
+              zoom={zoom}
+              readOnly={isArchived}
+              onMoveEnd={(x, y) =>
+                void store.updateCapsule({
+                  capsule_id: cap.capsule_id,
+                  pos_x: x,
+                  pos_y: y,
+                  prevPos: { x: cap.pos_x, y: cap.pos_y },
+                })
+              }
+            />
           ))}
 
           {/* Active Capsules */}
@@ -609,6 +645,7 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
                   className="pointer-events-auto absolute z-30"
                 >
                   <CapsuleEditorCard
+                    ref={editorRef}
                     initialContent={cap.raw_content}
                     initialTags={cap.tag_ids.map((id) => tagMap.get(id) ?? '').filter(Boolean)}
                     allTags={store.state.tags}
@@ -782,6 +819,7 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
               className="pointer-events-auto absolute z-30"
             >
               <CapsuleEditorCard
+                ref={creatorRef}
                 allTags={store.state.tags}
                 allCapsules={store.state.capsules}
                 soundEnabled={store.state.appPref.sound_enabled}
@@ -871,7 +909,7 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
         >
           <button
             type="button"
-            onClick={() => setZoom((z) => Math.max(0.65, Number((z - 0.1).toFixed(2))))}
+            onClick={() => setZoom((z) => Math.max(0.25, Number((z - 0.1).toFixed(2))))}
             aria-label="缩小"
             className="cursor-pointer rounded-full p-1 hover:bg-[var(--bg-surface-hover)]"
             style={{ color: 'var(--text-secondary)' }}

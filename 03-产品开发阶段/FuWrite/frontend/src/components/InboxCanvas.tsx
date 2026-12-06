@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Copy, Edit3, FolderInput, FolderPlus, Maximize2, Minus, Plus, Tag as TagIcon, Trash2 } from 'lucide-react';
 import { INBOX_TOPIC_ID, type FuWriteStore } from '../store/useFuWriteStore';
 import type { Capsule } from '../types/domain';
-import { CapsuleEditorCard } from './CapsuleEditorCard';
+import { CapsuleEditorCard, type CapsuleEditorCardHandle } from './CapsuleEditorCard';
 import { CopilotSprite } from './CopilotSprite';
 
 interface InboxCanvasProps {
@@ -29,6 +29,7 @@ export const InboxCanvas: React.FC<InboxCanvasProps> = ({ store, onHoverDropTopi
   const [moveMenuOpen, setMoveMenuOpen] = useState(false);
 
   const [creatingAt, setCreatingAt] = useState<{ x: number; y: number } | null>(null);
+  const creatorRef = useRef<CapsuleEditorCardHandle>(null);
   const [editingCapId, setEditingCapId] = useState<string | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; cap: Capsule } | null>(null);
 
@@ -152,7 +153,8 @@ export const InboxCanvas: React.FC<InboxCanvasProps> = ({ store, onHoverDropTopi
   // Drag-box marquee selection on blank canvas
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || e.target !== e.currentTarget) return;
-    if (creatingAt) setCreatingAt(null);
+    // Blank click while creating: empty -> discard; has content/tags -> save (same as「保存」)
+    if (creatingAt) creatorRef.current?.handleBlankClick();
     if (editingCapId) setEditingCapId(null);
 
     const rect = containerRef.current?.getBoundingClientRect();
@@ -418,6 +420,7 @@ export const InboxCanvas: React.FC<InboxCanvasProps> = ({ store, onHoverDropTopi
               className="pointer-events-auto absolute z-30"
             >
               <CapsuleEditorCard
+                ref={creatorRef}
                 allTags={store.state.tags}
                 allCapsules={store.state.capsules}
                 soundEnabled={store.state.appPref.sound_enabled}

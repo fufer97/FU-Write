@@ -314,13 +314,19 @@ pub async fn preview_capsule_split(
     state: State<'_, AppState>,
     capsule_id: String,
 ) -> AppResult<SplitPreview> {
-    let (cap, topic_title, existing_tags, profile, api_key, timeout_sec) = {
+    let (cap, topic_title, parent_tag_names, existing_tags, profile, api_key, timeout_sec) = {
         let conn = state.db.conn.lock().unwrap();
         let cap = get_capsule(&conn, &capsule_id)?;
         ensure_writable_canvas_topic(&conn, &cap.topic_id)?;
         if cap.char_count <= 80 {
             return Err(AppError::new("ERR-CV-009", "仅超过 80 字的长胶囊支持拆解"));
         }
+        let all_tags = crate::storage::workspace::list_tags(&conn)?;
+        let parent_tag_names: Vec<String> = cap
+            .tag_ids
+            .iter()
+            .filter_map(|tid| all_tags.iter().find(|t| &t.tag_id == tid).map(|t| t.name.clone()))
+            .collect();
         let ctx = build_topic_minimal_context(&conn, &cap.topic_id, false)?;
         let existing_tags = ctx.topic_unique_tags();
         let (profile, api_key, timeout_sec) = resolve_active_byok(
@@ -329,7 +335,7 @@ pub async fn preview_capsule_split(
             &state.db.data_dir_str(),
             "ERR-CV-001",
         )?;
-        (cap, ctx.topic.title, existing_tags, profile, api_key, timeout_sec)
+        (cap, ctx.topic.title, parent_tag_names, existing_tags, profile, api_key, timeout_sec)
     };
 
     let _lock = state.ai_lock.try_acquire(&cap.topic_id, "ERR-CV-007")?;
@@ -379,6 +385,11 @@ pub async fn preview_capsule_split(
     }
     if drafts.len() < 2 {
         return Err(AppError::new("ERR-CV-009", "未能拆出至少 2 条独立想法，请重试"));
+    }
+
+    // Strict tag inheritance rule: children inherit exact parent tags (or empty if parent has none); never invent extra tags
+    for d in &mut drafts {
+        d.suggested_tags = parent_tag_names.clone();
     }
 
     Ok(SplitPreview {

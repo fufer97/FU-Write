@@ -99,11 +99,15 @@ export const ipc = {
   deleteRelWord: (wordId: string) => call<RelWord[]>('delete_rel_word', { wordId }),
   reorderRelWords: (orderedIds: string[]) => call<RelWord[]>('reorder_rel_words', { orderedIds }),
   resetDefaultRelWords: () => call<RelWord[]>('reset_default_rel_words'),
+  deleteTag: (tagId: string) => call<Tag[]>('delete_tag', { tagId }),
   updateAppPref: (input: {
     theme_mode?: 'light' | 'dark';
     sound_enabled?: boolean;
     trash_retention_days?: number;
     api_timeout_sec?: number;
+    auto_fit_canvas?: boolean;
+    auto_expand_article?: boolean;
+    onboarding_completed?: boolean;
   }) => call<AppPref>('update_app_pref', { input }),
   openDataDir: () => call<void>('open_data_dir'),
 

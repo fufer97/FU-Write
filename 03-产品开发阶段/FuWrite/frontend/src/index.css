@@ -378,6 +378,32 @@ select:focus-visible,
   padding: 2px 4px;
 }
 
+/* Shared 7-step Onboarding Guide ripple cue & permanent link anchor ports */
+@keyframes guideDoubleClickRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.7);
+    opacity: 0.9;
+  }
+  55% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.65);
+    opacity: 0;
+  }
+}
+
+.guide-ripple-ring {
+  animation: guideDoubleClickRipple 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+body.guide-show-anchors button[aria-label="向右连线"],
+body.guide-show-anchors button[aria-label="向下连线"] {
+  opacity: 1 !important;
+  box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.24);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

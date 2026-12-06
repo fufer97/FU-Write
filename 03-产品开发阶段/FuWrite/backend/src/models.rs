@@ -216,6 +216,9 @@ pub struct AppPref {
     pub sound_enabled: bool,
     pub trash_retention_days: i64,
     pub api_timeout_sec: i64,
+    pub auto_fit_canvas: bool,
+    pub auto_expand_article: bool,
+    pub onboarding_completed: bool,
     pub data_dir_path: String,
 }
 

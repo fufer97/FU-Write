@@ -1,6 +1,6 @@
 use crate::ai::{probe_connection, ConnectionTestResult};
 use crate::error::{AppError, AppResult};
-use crate::models::{AppPref, BootstrapPayload, LLMProfile, LocalAuditLog, RelWord};
+use crate::models::{AppPref, BootstrapPayload, LLMProfile, LocalAuditLog, RelWord, Tag};
 use crate::storage::audit::{list_recent_audit_logs, write_audit_log};
 use crate::storage::id_gen::now_iso;
 use crate::storage::settings;
@@ -174,12 +174,21 @@ pub fn reset_default_rel_words(state: State<'_, AppState>) -> AppResult<Vec<RelW
     settings::reset_default_rel_words(&conn)
 }
 
+#[tauri::command]
+pub fn delete_tag(state: State<'_, AppState>, tag_id: String) -> AppResult<Vec<Tag>> {
+    let conn = state.db.conn.lock().unwrap();
+    settings::delete_tag(&conn, &tag_id)
+}
+
 #[derive(Deserialize)]
 pub struct UpdateAppPrefInput {
     pub theme_mode: Option<String>,
     pub sound_enabled: Option<bool>,
     pub trash_retention_days: Option<i64>,
     pub api_timeout_sec: Option<i64>,
+    pub auto_fit_canvas: Option<bool>,
+    pub auto_expand_article: Option<bool>,
+    pub onboarding_completed: Option<bool>,
 }
 
 #[tauri::command]
@@ -197,6 +206,9 @@ pub fn update_app_pref(
             input.sound_enabled,
             input.trash_retention_days,
             input.api_timeout_sec,
+            input.auto_fit_canvas,
+            input.auto_expand_article,
+            input.onboarding_completed,
         )?
     };
     let _ = app.emit("fuwrite://pref-changed", &pref);

@@ -84,7 +84,13 @@ export const ArticleWorkbench: React.FC<ArticleWorkbenchProps> = ({
   onTriggerGenerate,
   onConfirmBranchGenerate,
 }) => {
-  const [compactCollapsed, setCompactCollapsed] = useState(false);
+  // Setting「成文区自动展开」(default OFF): on topic entry expand only when ON and the topic already has generated text
+  const shouldAutoExpandOnEntry = (topicId: string): boolean => {
+    if (!store.state.appPref.auto_expand_article) return false;
+    const d = store.state.articleDocs.find((x) => x.topic_id === topicId);
+    return Boolean(d && d.plain_markdown.trim().length > 0);
+  };
+  const [compactCollapsed, setCompactCollapsed] = useState(() => !shouldAutoExpandOnEntry(topic.topic_id));
   const [focusedSpanId, setFocusedSpanId] = useState<string | null>(null);
   const [focusedRange, setFocusedRange] = useState<TextCharRange | null>(null);
   const [editingSpanId, setEditingSpanId] = useState<string | null>(null);
@@ -211,8 +217,10 @@ export const ArticleWorkbench: React.FC<ArticleWorkbenchProps> = ({
     setFocusedRange(null);
     setEditingSpanId(null);
     setHistoryOpen(false);
-    setCompactCollapsed(false);
+    setCompactCollapsed(!shouldAutoExpandOnEntry(topic.topic_id));
     dirtySourceRef.current = false;
+    // Entry-time decision only; later setting/doc changes must not re-collapse while the user is reading
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic.topic_id]);
 
   // Auto-focus refine input when drag-selection spotlight opens, and clear if doc shrank past range (e.g. Undo)

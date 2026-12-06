@@ -35,6 +35,9 @@ const DEFAULT_PREF: AppPref = {
   sound_enabled: true,
   trash_retention_days: 30,
   api_timeout_sec: 30,
+  auto_fit_canvas: true,
+  auto_expand_article: false,
+  onboarding_completed: false,
   data_dir_path: '~/Library/Application Support/FuWrite',
 };
 
@@ -314,11 +317,35 @@ export function useFuWriteStore() {
       sound_enabled?: boolean;
       trash_retention_days?: number;
       api_timeout_sec?: number;
+      auto_fit_canvas?: boolean;
+      auto_expand_article?: boolean;
+      onboarding_completed?: boolean;
     }) => {
       try {
         const pref = await ipc.updateAppPref(patch);
         document.documentElement.setAttribute('data-theme', pref.theme_mode);
         setState((prev) => ({ ...prev, appPref: pref }));
+      } catch (e) {
+        pushToast(parseAppError(e).message, { tone: 'danger' });
+      }
+    },
+    [pushToast]
+  );
+
+  const deleteTag = useCallback(
+    async (tagId: string) => {
+      try {
+        const tags = await ipc.deleteTag(tagId);
+        setState((prev) => ({
+          ...prev,
+          tags,
+          capsules: prev.capsules.map((c) =>
+            c.tag_ids.includes(tagId)
+              ? { ...c, tag_ids: c.tag_ids.filter((id) => id !== tagId) }
+              : c
+          ),
+        }));
+        pushToast('已删除标签（卡片已保留）');
       } catch (e) {
         pushToast(parseAppError(e).message, { tone: 'danger' });
       }
@@ -1391,6 +1418,7 @@ export function useFuWriteStore() {
     deleteRelWord,
     reorderRelWords,
     resetDefaultRelWords,
+    deleteTag,
     openDataDir,
     selectTopic,
     createTopic,

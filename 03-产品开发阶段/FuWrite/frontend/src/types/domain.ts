@@ -214,6 +214,9 @@ export interface AppPref {
   sound_enabled: boolean;
   trash_retention_days: number;
   api_timeout_sec: number;
+  auto_fit_canvas: boolean;
+  auto_expand_article: boolean;
+  onboarding_completed: boolean;
   data_dir_path: string;
 }
 

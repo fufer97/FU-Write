@@ -389,12 +389,32 @@ pub fn reset_default_rel_words(conn: &Connection) -> AppResult<Vec<RelWord>> {
     list_rel_words(conn)
 }
 
+// ---- Tag Management (delete tag without deleting capsules) ----
+
+pub fn delete_tag(conn: &Connection, tag_id: &str) -> AppResult<Vec<crate::models::Tag>> {
+    let sp = crate::storage::SavepointGuard::begin(conn, "sp_delete_tag")?;
+    conn.execute("DELETE FROM capsule_tags WHERE tag_id = ?1", params![tag_id])?;
+    conn.execute("DELETE FROM tags WHERE tag_id = ?1", params![tag_id])?;
+    write_audit_log(
+        conn,
+        "ST",
+        "TAG_DELETED",
+        Some(tag_id),
+        None,
+        None,
+        "删除标签（仅移除卡片上的该标签，不删除卡片）",
+    )?;
+    sp.commit()?;
+    crate::storage::workspace::list_tags(conn)
+}
+
 // ---- AppPref ----
 
 pub fn get_app_pref(conn: &Connection, data_dir_path: &str) -> AppResult<AppPref> {
     let row = conn
         .query_row(
-            "SELECT pref_id, theme_mode, sound_enabled, trash_retention_days, api_timeout_sec
+            "SELECT pref_id, theme_mode, sound_enabled, trash_retention_days, api_timeout_sec,
+                    auto_fit_canvas, auto_expand_article, onboarding_completed
              FROM app_prefs WHERE pref_id = 'default'",
             [],
             |r| {
@@ -404,6 +424,9 @@ pub fn get_app_pref(conn: &Connection, data_dir_path: &str) -> AppResult<AppPref
                     sound_enabled: r.get::<_, i64>(2)? != 0,
                     trash_retention_days: r.get(3)?,
                     api_timeout_sec: r.get(4)?,
+                    auto_fit_canvas: r.get::<_, i64>(5)? != 0,
+                    auto_expand_article: r.get::<_, i64>(6)? != 0,
+                    onboarding_completed: r.get::<_, i64>(7)? != 0,
                     data_dir_path: data_dir_path.to_string(),
                 })
             },
@@ -415,6 +438,9 @@ pub fn get_app_pref(conn: &Connection, data_dir_path: &str) -> AppResult<AppPref
         sound_enabled: true,
         trash_retention_days: 30,
         api_timeout_sec: 30,
+        auto_fit_canvas: true,
+        auto_expand_article: false,
+        onboarding_completed: false,
         data_dir_path: data_dir_path.to_string(),
     }))
 }
@@ -426,6 +452,9 @@ pub fn update_app_pref(
     sound_enabled: Option<bool>,
     trash_retention_days: Option<i64>,
     api_timeout_sec: Option<i64>,
+    auto_fit_canvas: Option<bool>,
+    auto_expand_article: Option<bool>,
+    onboarding_completed: Option<bool>,
 ) -> AppResult<AppPref> {
     let current = get_app_pref(conn, data_dir_path)?;
     let next_theme = match theme_mode {
@@ -440,10 +469,24 @@ pub fn update_app_pref(
     let next_timeout = api_timeout_sec
         .unwrap_or(current.api_timeout_sec)
         .clamp(5, 120);
+    let next_auto_fit = auto_fit_canvas.unwrap_or(current.auto_fit_canvas);
+    let next_auto_expand = auto_expand_article.unwrap_or(current.auto_expand_article);
+    let next_onboarding = onboarding_completed.unwrap_or(current.onboarding_completed);
 
     conn.execute(
-        "UPDATE app_prefs SET theme_mode = ?1, sound_enabled = ?2, trash_retention_days = ?3, api_timeout_sec = ?4 WHERE pref_id = 'default'",
-        params![next_theme, if next_sound { 1 } else { 0 }, next_retention, next_timeout],
+        "UPDATE app_prefs
+         SET theme_mode = ?1, sound_enabled = ?2, trash_retention_days = ?3, api_timeout_sec = ?4,
+             auto_fit_canvas = ?5, auto_expand_article = ?6, onboarding_completed = ?7
+         WHERE pref_id = 'default'",
+        params![
+            next_theme,
+            if next_sound { 1 } else { 0 },
+            next_retention,
+            next_timeout,
+            if next_auto_fit { 1 } else { 0 },
+            if next_auto_expand { 1 } else { 0 },
+            if next_onboarding { 1 } else { 0 },
+        ],
     )?;
     get_app_pref(conn, data_dir_path)
 }

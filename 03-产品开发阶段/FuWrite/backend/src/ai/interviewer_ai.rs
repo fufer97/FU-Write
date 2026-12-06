@@ -268,16 +268,9 @@ pub fn parse_interview_followup(raw_output: &str, reached_cap: bool) -> Intervie
 pub fn build_split_messages(
     topic_title: &str,
     parent_capsule: &Capsule,
-    existing_tags: &[String],
+    _existing_tags: &[String],
 ) -> Vec<ChatMessage> {
-    let tags_hint = if existing_tags.is_empty() {
-        "无（请起 2~4 字简洁中文名词标签）".to_string()
-    } else {
-        existing_tags.join("、")
-    };
-
-    let system = format!(
-        r#"你是 FuWrite 的长胶囊原子拆解助手。
+    let system = r#"你是 FuWrite 的长胶囊原子拆解助手。
 任务：把一条较长的灵感笔记按独立意思单元拆成几条可单独成卡的小胶囊。
 
 规则：
@@ -285,15 +278,15 @@ pub fn build_split_messages(
 2. 条数按原文长度定：80–150 字拆 2–3 条，150 字以上拆 3–5 条。
 3. **只用原文已有的词和意思**：可以断句、删去多余连接词，但**严禁遗漏原文的核心信息**，也严禁扩写、编造新事实或加说教总结。
 4. 按原文先后顺序排列，所有条目合起来覆盖原文全部信息。
-5. 每条附带 1–2 个 2–4 字中文名词标签；**优先复用主题已有标签**：{tags_hint}，没有合适的再新起。
+5. 不要新增或生成任何标签（`suggested_tags` 一律返回空数组 `[]`，标签由系统严格按母卡继承）。
 6. 只输出严格 JSON，不要解释或代码围栏：
-{{"drafts":[{{"suggested_text":"...","suggested_tags":["..."]}}]}}
+{"drafts":[{"suggested_text":"...","suggested_tags":[]}]}
 
 ## 示例
 输入：昨天试了一下把手机调成灰度模式，结果睡前刷视频的时间明显少了，而且晚上入睡也快了一些，看来彩色图标对注意力的影响确实不小。
 输出：
-{{"drafts":[{{"suggested_text":"昨天试了一下把手机调成灰度模式","suggested_tags":["手机","尝试"]}},{{"suggested_text":"结果睡前刷视频的时间明显少了","suggested_tags":["睡眠"]}},{{"suggested_text":"晚上入睡也快了一些","suggested_tags":["睡眠"]}},{{"suggested_text":"看来彩色图标对注意力的影响确实不小","suggested_tags":["注意力"]}}]}}"#
-    );
+{"drafts":[{"suggested_text":"昨天试了一下把手机调成灰度模式","suggested_tags":[]},{"suggested_text":"结果睡前刷视频的时间明显少了","suggested_tags":[]},{"suggested_text":"晚上入睡也快了一些","suggested_tags":[]},{"suggested_text":"看来彩色图标对注意力的影响确实不小","suggested_tags":[]}]}"#
+        .to_string();
 
     let user = json!({
         "topic_title": topic_title,

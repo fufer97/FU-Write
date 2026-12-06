@@ -77,6 +77,7 @@ pub fn run() {
             commands::settings::delete_rel_word,
             commands::settings::reorder_rel_words,
             commands::settings::reset_default_rel_words,
+            commands::settings::delete_tag,
             commands::settings::update_app_pref,
             commands::settings::open_data_dir,
             commands::settings::list_audit_logs,

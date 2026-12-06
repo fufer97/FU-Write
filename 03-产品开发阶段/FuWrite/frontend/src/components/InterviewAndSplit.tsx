@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Scissors, Send, Tag as TagIcon, X } from 'lucide-react';
 import type {
   Capsule,
@@ -370,28 +370,86 @@ export const SplitPreviewModal: React.FC<SplitPreviewModalProps> = ({
 
 interface FoldedOriginCardProps {
   capsule: Capsule;
+  /** Current canvas zoom so screen-pixel drag deltas map to world coordinates */
+  zoom?: number;
+  readOnly?: boolean;
+  /** Called once on mouse release with the final world position (persisted by the store) */
+  onMoveEnd?: (x: number, y: number) => void;
 }
 
-export const FoldedOriginCard: React.FC<FoldedOriginCardProps> = ({ capsule }) => {
+/** The folded split remnant is a freely draggable card (never pinned to the canvas). */
+export const FoldedOriginCard: React.FC<FoldedOriginCardProps> = ({
+  capsule,
+  zoom = 1,
+  readOnly = false,
+  onMoveEnd,
+}) => {
   const [expanded, setExpanded] = useState(false);
+  const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const movedRef = useRef(false);
+
+  const x = dragPos?.x ?? capsule.pos_x;
+  const y = dragPos?.y ?? capsule.pos_y;
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (readOnly || e.button !== 0) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origX = capsule.pos_x;
+    const origY = capsule.pos_y;
+    const z = zoom || 1;
+    movedRef.current = false;
+    let lastX = origX;
+    let lastY = origY;
+
+    const onMove = (me: MouseEvent) => {
+      const dx = (me.clientX - startX) / z;
+      const dy = (me.clientY - startY) / z;
+      if (!movedRef.current && Math.abs(dx) + Math.abs(dy) < 3) return;
+      movedRef.current = true;
+      lastX = Math.round(origX + dx);
+      lastY = Math.round(origY + dy);
+      setDragPos({ x: lastX, y: lastY });
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      if (movedRef.current) {
+        onMoveEnd?.(lastX, lastY);
+      }
+      setDragPos(null);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
 
   return (
     <div
       style={{
-        left: capsule.pos_x,
-        top: capsule.pos_y,
+        left: x,
+        top: y,
         width: CANVAS_CARD_W,
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-hairline)',
+        zIndex: dragPos ? 25 : undefined,
       }}
-      onMouseDown={(e) => e.stopPropagation()}
+      onMouseDown={handleMouseDown}
       onDoubleClick={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute rounded-[14px] border border-dashed px-3 py-2 opacity-80 transition-opacity hover:opacity-100"
+      className={`pointer-events-auto absolute rounded-[14px] border border-dashed px-3 py-2 opacity-80 transition-opacity hover:opacity-100 ${
+        readOnly ? 'cursor-default' : dragPos ? 'cursor-grabbing' : 'cursor-grab'
+      }`}
     >
       <button
         type="button"
-        onClick={() => setExpanded((v) => !v)}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 text-[11.5px]"
+        onClick={() => {
+          if (movedRef.current) {
+            movedRef.current = false;
+            return;
+          }
+          setExpanded((v) => !v);
+        }}
+        className="flex w-full items-center justify-between gap-2 text-[11.5px]"
         style={{ color: 'var(--text-muted)' }}
       >
         <span className="flex items-center gap-1 whitespace-nowrap">

@@ -224,6 +224,44 @@ fn run_schema_migrations(conn: &Connection) -> AppResult<()> {
         )?;
         sp.commit()?;
     }
+
+    let has_v3: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM schema_migrations WHERE version = 3",
+        [],
+        |r| r.get(0),
+    )?;
+    if has_v3 == 0 {
+        let mut stmt = conn.prepare("PRAGMA table_info(app_prefs)")?;
+        let cols: Vec<String> = stmt
+            .query_map([], |r| r.get::<_, String>(1))?
+            .collect::<Result<Vec<_>, _>>()?;
+        drop(stmt);
+
+        let sp = SavepointGuard::begin(conn, "sp_migrate_v3")?;
+        if !cols.iter().any(|c| c == "auto_fit_canvas") {
+            conn.execute(
+                "ALTER TABLE app_prefs ADD COLUMN auto_fit_canvas INTEGER NOT NULL DEFAULT 1",
+                [],
+            )?;
+        }
+        if !cols.iter().any(|c| c == "auto_expand_article") {
+            conn.execute(
+                "ALTER TABLE app_prefs ADD COLUMN auto_expand_article INTEGER NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
+        if !cols.iter().any(|c| c == "onboarding_completed") {
+            conn.execute(
+                "ALTER TABLE app_prefs ADD COLUMN onboarding_completed INTEGER NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (3, ?1)",
+            params![now_iso()],
+        )?;
+        sp.commit()?;
+    }
     Ok(())
 }
 

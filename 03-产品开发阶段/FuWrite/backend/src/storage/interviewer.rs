@@ -559,6 +559,14 @@ pub fn confirm_capsule_split(
         params![now, parent_capsule_id],
     )?;
 
+    // Resolve parent capsule's exact tags so children strictly inherit parent tags without creating extra tags
+    let all_tags = crate::storage::workspace::list_tags(conn)?;
+    let inherited_tag_names: Vec<String> = parent
+        .tag_ids
+        .iter()
+        .filter_map(|tid| all_tags.iter().find(|t| &t.tag_id == tid).map(|t| t.name.clone()))
+        .collect();
+
     let mut children = Vec::new();
     for (idx, item) in valid_drafts.iter().enumerate() {
         let target_x = parent.pos_x + 288.0;
@@ -568,7 +576,7 @@ pub fn confirm_capsule_split(
             conn,
             &parent.topic_id,
             item.suggested_text.trim(),
-            &item.suggested_tags,
+            &inherited_tag_names,
             "SPLIT",
             Some(parent_capsule_id),
             Some(pos),

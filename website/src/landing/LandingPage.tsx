@@ -1,7 +1,8 @@
 import React from 'react';
 import { Download, Feather, Moon, Play, Sun } from 'lucide-react';
+import authorAvatar from '../assets/author-fufu.jpg';
 import coverImage from '../assets/fuwrite-cover.png';
-import { GITHUB_RELEASES_URL } from '../demo/GuidedDirectorOverlay';
+import { GITHUB_RELEASES_URL } from '../constants';
 
 interface LandingPageProps {
   theme: 'light' | 'dark';
@@ -23,7 +24,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       className="flex min-h-screen flex-col transition-colors"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
-      {/* Quiet top bar: brand mark left, theme toggle right */}
+      {/* Quiet top bar: brand mark left, author credit + theme toggle right */}
       <header className="mx-auto flex h-14 w-full max-w-[1200px] shrink-0 items-center justify-between px-6 sm:px-10">
         <a
           href="#/"
@@ -34,19 +35,38 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <span>FuWrite</span>
         </a>
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label="切换浅暗外观"
-          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:opacity-75"
-          style={{ color: 'var(--text-secondary)' }}
-        >
-          {theme === 'light' ? (
-            <Moon className="h-4 w-4" strokeWidth={1.5} />
-          ) : (
-            <Sun className="h-4 w-4" strokeWidth={1.5} />
-          )}
-        </button>
+        <div className="flex items-center gap-3">
+          <div
+            className="inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 text-xs font-medium"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-hairline)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <img
+              src={authorAvatar}
+              alt="fufu 头像"
+              className="h-5 w-5 rounded-full object-cover select-none"
+              draggable={false}
+            />
+            <span>@fufu</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label="切换浅暗外观"
+            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors hover:opacity-75"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            {theme === 'light' ? (
+              <Moon className="h-4 w-4" strokeWidth={1.5} />
+            ) : (
+              <Sun className="h-4 w-4" strokeWidth={1.5} />
+            )}
+          </button>
+        </div>
       </header>
 
       {/* Single-Screen Gallery Composition: fits 100% inside one MacBook viewport with zero clipping */}

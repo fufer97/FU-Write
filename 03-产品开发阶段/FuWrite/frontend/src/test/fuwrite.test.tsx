@@ -93,6 +93,9 @@ function makeBaseBootstrap(overrides?: Partial<BootstrapPayload>): BootstrapPayl
       sound_enabled: true,
       trash_retention_days: 30,
       api_timeout_sec: 30,
+      auto_fit_canvas: true,
+      auto_expand_article: false,
+      onboarding_completed: true,
       data_dir_path: '/Users/test/Library/Application Support/FuWrite',
     },
     layout_snaps: [],
@@ -305,6 +308,7 @@ describe('F004, F005, F006 & F007: PSD-008 Gates, Fixed 240/540 Width, Minimal S
     const shortText = '短胶囊不到八十字。';
 
     const payload = makeBaseBootstrap({
+      app_pref: { ...makeBaseBootstrap().app_pref, auto_expand_article: true },
       topics: [...makeBaseBootstrap().topics, tp],
       capsules: [
         makeCapsule('CP-1', tp.topic_id, longText, 100, 100),
@@ -517,6 +521,7 @@ describe('Phase 2 Upgrades: Clear All Links, Empty Order Link, Icon Tags & 3-Tie
           updated_at: '2026-12-02 06:00:00',
         },
       ],
+      app_pref: { ...makeBaseBootstrap().app_pref, auto_expand_article: true },
     });
 
     let copiedText = '';
@@ -584,6 +589,7 @@ describe('Phase 2 Upgrades: Clear All Links, Empty Order Link, Icon Tags & 3-Tie
       version: 1,
     };
     const payload = makeBaseBootstrap({
+      app_pref: { ...makeBaseBootstrap().app_pref, auto_expand_article: true },
       topics: [...makeBaseBootstrap().topics, tp],
       capsules: [makeCapsule('CP-1', tp.topic_id, '测试原话', 100, 100)],
       article_docs: [
@@ -696,6 +702,7 @@ describe('Phase 2 Upgrades: Clear All Links, Empty Order Link, Icon Tags & 3-Tie
       version: 1,
     };
     const payload = makeBaseBootstrap({
+      app_pref: { ...makeBaseBootstrap().app_pref, auto_expand_article: true },
       topics: [...makeBaseBootstrap().topics, tp],
       capsules: [makeCapsule('CP-1', tp.topic_id, '测试正文', 100, 100)],
       article_docs: [
@@ -758,5 +765,110 @@ describe('Phase 2 Upgrades: Clear All Links, Empty Order Link, Icon Tags & 3-Tie
     await waitFor(() => {
       expect(invokeMock).toHaveBeenCalledWith('clear_article_versions', { topicId: 'TP-HIST' });
     });
+  });
+});
+
+describe('Phase 3 Upgrades: Auto-Expand Default Off, Tag Management, Draggable Folded Origin & Blank-Click Save', () => {
+  it('keeps ArticleWorkbench collapsed (240px) by default when auto_expand_article is OFF', async () => {
+    const tp = {
+      topic_id: 'TP-FOLD',
+      title: '默认折叠测试',
+      is_inbox: false,
+      status: 'ACTIVE' as const,
+      sort_order: 0,
+      archived_at: null,
+      created_at: '2026-12-02 06:00:00',
+      updated_at: '2026-12-02 06:00:00',
+      version: 1,
+    };
+    const payload = makeBaseBootstrap({
+      topics: [...makeBaseBootstrap().topics, tp],
+      capsules: [makeCapsule('CP-1', tp.topic_id, '测试原话', 100, 100)],
+      article_docs: [
+        {
+          doc_id: 'DOC-F',
+          topic_id: tp.topic_id,
+          doc_status: 'READY',
+          active_style: 'LIGHT_SMOOTH',
+          view_mode: 'PREVIEW',
+          highlight_enabled: true,
+          graph_fingerprint: 'fp-f',
+          is_user_refined: false,
+          spans: [{ span_id: 'SP-1', seq_no: 1, content: '测试原话', origin_type: 'USER_RAW', source_capsule_id: 'CP-1' }],
+          plain_markdown: '测试原话',
+          user_origin_ratio: 100,
+          version: 1,
+          updated_at: '2026-12-02 06:00:00',
+        },
+      ],
+    });
+    setIpcInvokerForTest(vi.fn(async (cmd: string) => (cmd === 'bootstrap_app' ? payload : null)) as never);
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText('默认折叠测试')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('默认折叠测试'));
+    expect(screen.getByTestId('article-workbench').getAttribute('data-width')).toBe('240');
+  });
+
+  it('deletes a tag in Settings 标签管理 without deleting its capsules', async () => {
+    const tp = {
+      topic_id: 'TP-TAG',
+      title: '标签管理测试',
+      is_inbox: false,
+      status: 'ACTIVE' as const,
+      sort_order: 0,
+      archived_at: null,
+      created_at: '2026-12-02 06:00:00',
+      updated_at: '2026-12-02 06:00:00',
+      version: 1,
+    };
+    const tag: Tag = { tag_id: 'TG-1', name: '待删标签', created_at: '2026-12-02 06:00:00' };
+    const payload = makeBaseBootstrap({
+      topics: [...makeBaseBootstrap().topics, tp],
+      tags: [tag],
+      capsules: [makeCapsule('CP-1', tp.topic_id, '保留这张卡片', 100, 100, { tag_ids: ['TG-1'] })],
+    });
+    const invokeMock = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'bootstrap_app') return payload;
+      if (cmd === 'delete_tag') {
+        payload.tags = payload.tags.filter((t) => t.tag_id !== args?.tagId);
+        return payload.tags;
+      }
+      return null;
+    });
+    setIpcInvokerForTest(invokeMock as never);
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText('标签管理测试')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('标签管理测试'));
+    expect(screen.getByText('保留这张卡片')).toBeInTheDocument();
+    expect(screen.getByText('待删标签')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '设置' }));
+    fireEvent.click(screen.getByRole('button', { name: '标签管理' }));
+    fireEvent.click(screen.getByRole('button', { name: '删除标签 待删标签' }));
+    fireEvent.click(await screen.findByRole('button', { name: '删除标签' }));
+
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('delete_tag', { tagId: 'TG-1' }));
+    // Close settings and verify card is intact while tag is removed
+    fireEvent.click(screen.getByRole('button', { name: '关闭设置' }));
+    expect(screen.getByText('保留这张卡片')).toBeInTheDocument();
+    expect(screen.queryByText('待删标签')).not.toBeInTheDocument();
+  });
+
+  it('allows dragging FoldedOriginCard and persists new coordinates via onMoveEnd', () => {
+    const onMoveEnd = vi.fn();
+    render(
+      <FoldedOriginCard
+        capsule={makeCapsule('CP-9', 'TP-1', '保留原话', 100, 120, { is_folded_origin: true })}
+        zoom={1}
+        onMoveEnd={onMoveEnd}
+      />
+    );
+    const labelBtn = screen.getByText('已拆解原件');
+    fireEvent.mouseDown(labelBtn, { button: 0, clientX: 100, clientY: 120 });
+    fireEvent.mouseMove(window, { clientX: 180, clientY: 200 });
+    fireEvent.mouseUp(window);
+    expect(onMoveEnd).toHaveBeenCalledWith(180, 200);
   });
 });
