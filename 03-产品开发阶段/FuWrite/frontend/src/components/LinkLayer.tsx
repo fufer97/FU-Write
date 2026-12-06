@@ -206,6 +206,8 @@ export const LinkLayer: React.FC<LinkLayerProps> = ({
               <path
                 d={d}
                 fill="none"
+                data-has-label={link.relation_label.trim() ? 'true' : 'false'}
+                data-link-idx={idx}
                 stroke={isSuggested ? 'var(--ai-color)' : 'var(--human-solid)'}
                 strokeWidth={isSuggested ? 1.85 : 2}
                 strokeDasharray={isSuggested ? '6 5' : undefined}
@@ -303,6 +305,8 @@ export const LinkLayer: React.FC<LinkLayerProps> = ({
                 <button
                   type="button"
                   disabled={readOnly}
+                  data-link-pill="true"
+                  data-link-suggested={isSuggested ? 'true' : 'false'}
                   onClick={() => onEditLink(link, midX, midY)}
                   className="cursor-pointer whitespace-nowrap shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-transform hover:scale-105 disabled:cursor-default"
                   style={

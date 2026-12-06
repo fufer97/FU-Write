@@ -880,7 +880,7 @@ export class BrowserMockIpcEngine {
           : undefined;
 
         if (!cached) {
-          await sleep(cmd === 'switch_article_style' ? 240 : 620);
+          await sleep(cmd === 'switch_article_style' ? 240 : 940);
         }
 
         const orderMap = computeReadingOrder(caps, links);

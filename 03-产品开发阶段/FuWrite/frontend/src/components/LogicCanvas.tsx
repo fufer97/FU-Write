@@ -56,6 +56,8 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
+  const [cameraGliding, setCameraGliding] = useState(false);
+  const cameraGlideTimerRef = useRef<number | null>(null);
 
   // Real measured heights via ResizeObserver (fixes prototype hardcoded 128px bug)
   const [heightMap, setHeightMap] = useState<Record<string, number>>({});
@@ -375,6 +377,10 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
   };
 
   const fitView = useCallback(() => {
+    setCameraGliding(true);
+    if (cameraGlideTimerRef.current) window.clearTimeout(cameraGlideTimerRef.current);
+    cameraGlideTimerRef.current = window.setTimeout(() => setCameraGliding(false), 520);
+
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect || topicCapsules.length === 0) {
       setPan({ x: 0, y: 0 });
@@ -395,6 +401,12 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
       y: rect.height / 2 - ((minY + maxY) / 2) * nextZ,
     });
   }, [heightMap, topicCapsules]);
+
+  useEffect(() => {
+    return () => {
+      if (cameraGlideTimerRef.current) window.clearTimeout(cameraGlideTimerRef.current);
+    };
+  }, []);
 
   // Auto-fit camera once per topic entry (setting「自动调整画布比例」, default ON, zoom <= 100%)
   useEffect(() => {
@@ -570,11 +582,12 @@ export const LogicCanvas: React.FC<LogicCanvasProps> = ({
 
         {/* World transform container */}
         <div
+          data-camera-glide={cameraGliding ? 'true' : 'false'}
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: '0 0',
           }}
-          className="pointer-events-none absolute inset-0"
+          className="canvas-world pointer-events-none absolute inset-0"
         >
           {/* SVG & Pill Links */}
           <LinkLayer

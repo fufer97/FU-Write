@@ -41,7 +41,15 @@ interface OnboardingGuideProps {
   store: FuWriteStore;
   topicId: string | null;
   active: boolean;
+  /** Enables Web-Demo-only tactile choreography beats & Step 4 flowing drag-arc cue (Mac App keeps default false) */
+  demoMotion?: boolean;
   onDismiss: () => void;
+}
+
+interface ConnectArcHint {
+  d: string;
+  sx: number;
+  sy: number;
 }
 
 interface RectBox {
@@ -208,6 +216,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   store,
   topicId,
   active,
+  demoMotion = false,
   onDismiss,
 }) => {
   const { state } = store;
@@ -215,6 +224,8 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   const [step, setStep] = useState<GuideStep>('dblclick_canvas');
   const [typingPhase, setTypingPhase] = useState<'idle' | 'loading' | 'typing' | 'done'>('idle');
   const [spotlight, setSpotlight] = useState<RectBox | null>(null);
+  const [connectArc, setConnectArc] = useState<ConnectArcHint | null>(null);
+  const [beatActive, setBeatActive] = useState(false);
   const [viewport, setViewport] = useState(() => ({
     vw: typeof window !== 'undefined' ? window.innerWidth : 1440,
     vh: typeof window !== 'undefined' ? window.innerHeight : 900,
@@ -226,18 +237,56 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   const autoAddStartedRef = useRef(false);
   const typingStartedRef = useRef(false);
   const relationPopoverSeenRef = useRef(false);
+  const beatPendingRef = useRef(false);
+  const beatTimerRef = useRef<number | null>(null);
   const storeRef = useRef(store);
   storeRef.current = store;
+
+  const clearBeat = () => {
+    beatPendingRef.current = false;
+    if (beatTimerRef.current) {
+      window.clearTimeout(beatTimerRef.current);
+      beatTimerRef.current = null;
+    }
+    setBeatActive(false);
+  };
+
+  /** Pause briefly with full-brightness canvas so users clearly witness each step's visual result */
+  const advanceStep = (next: GuideStep, beatMs: number) => {
+    if (!demoMotion || beatMs <= 0) {
+      setStep(next);
+      return;
+    }
+    if (beatPendingRef.current) return;
+    beatPendingRef.current = true;
+    setBeatActive(true);
+    beatTimerRef.current = window.setTimeout(() => {
+      beatPendingRef.current = false;
+      beatTimerRef.current = null;
+      setBeatActive(false);
+      setStep(next);
+    }, beatMs);
+  };
 
   // Reset internal onboarding machine whenever re-activated
   useEffect(() => {
     if (active) {
+      clearBeat();
       setStep('dblclick_canvas');
       setTypingPhase('idle');
+      setConnectArc(null);
       autoAddStartedRef.current = false;
       typingStartedRef.current = false;
       relationPopoverSeenRef.current = false;
+    } else {
+      clearBeat();
     }
+    return () => {
+      if (beatTimerRef.current) {
+        window.clearTimeout(beatTimerRef.current);
+        beatTimerRef.current = null;
+      }
+    };
   }, [active, topicId]);
 
   const activeTopicId = topicId ?? state.activeTopicId;
@@ -322,7 +371,13 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
         if (idx >= chars.length) {
           if (typeTimer) window.clearInterval(typeTimer);
           setTypingPhase('done');
-          setStep('editor_save');
+          if (demoMotion) {
+            window.setTimeout(() => {
+              if (!cancelled) setStep('editor_save');
+            }, 220);
+          } else {
+            setStep('editor_save');
+          }
         }
       }, 26);
     }, 420);
@@ -332,7 +387,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       window.clearTimeout(startTimer);
       if (typeTimer) window.clearInterval(typeTimer);
     };
-  }, [active, step]);
+  }, [active, step, demoMotion]);
 
   // Step 5: Automatically insert remaining 2 cards (zero manual creation), then advance to Step 6
   useEffect(() => {
@@ -342,7 +397,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
 
     let cancelled = false;
     const run = async () => {
-      await new Promise((r) => window.setTimeout(r, 240));
+      await new Promise((r) => window.setTimeout(r, demoMotion ? 320 : 240));
       if (cancelled) return;
       for (const card of ONBOARDING_AUTO_CARDS) {
         if (cancelled) return;
@@ -354,13 +409,13 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
           pos_x: card.pos_x,
           pos_y: card.pos_y,
         });
-        await new Promise((r) => window.setTimeout(r, 340));
+        await new Promise((r) => window.setTimeout(r, demoMotion ? 520 : 340));
       }
       if (cancelled) return;
       window.setTimeout(() => {
         document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]')?.click();
       }, 120);
-      await new Promise((r) => window.setTimeout(r, 540));
+      await new Promise((r) => window.setTimeout(r, demoMotion ? 740 : 540));
       if (!cancelled) {
         setStep('click_ai_link');
       }
@@ -370,7 +425,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [active, step, activeTopicId]);
+  }, [active, step, activeTopicId, demoMotion]);
 
   // Dynamic live DOM tracking + ResizeObserver + window resize recomputation
   useEffect(() => {
@@ -391,57 +446,60 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       const relPopover = findRelationPopover();
 
       // 1) State transitions driven by real user interaction
-      if (step === 'dblclick_canvas') {
-        if (mainCaps.length >= 2) {
-          setStep('connect_cards');
-          return;
-        }
-        if (editorTextarea) {
-          typingStartedRef.current = false;
-          setStep('editor_typing');
-          return;
-        }
-      } else if (step === 'editor_save') {
-        if (mainCaps.length >= 2) {
-          setStep('connect_cards');
-          return;
-        }
-        if (!editorTextarea) {
-          typingStartedRef.current = false;
-          setTypingPhase('idle');
-          setStep('dblclick_canvas');
-          return;
-        }
-      } else if (step === 'connect_cards') {
-        if (mainLinks.length >= 1) {
+      if (!beatPendingRef.current) {
+        if (step === 'dblclick_canvas') {
+          if (mainCaps.length >= 2) {
+            advanceStep('connect_cards', 480);
+            return;
+          }
+          if (editorTextarea) {
+            typingStartedRef.current = false;
+            setStep('editor_typing');
+            return;
+          }
+        } else if (step === 'editor_save') {
+          if (mainCaps.length >= 2) {
+            advanceStep('connect_cards', 480);
+            return;
+          }
+          if (!editorTextarea) {
+            typingStartedRef.current = false;
+            setTypingPhase('idle');
+            setStep('dblclick_canvas');
+            return;
+          }
+        } else if (step === 'connect_cards') {
+          if (mainLinks.length >= 1) {
+            if (relPopover) {
+              relationPopoverSeenRef.current = true;
+            }
+            setConnectArc(null);
+            setStep('pick_relation');
+            return;
+          }
+        } else if (step === 'pick_relation') {
           if (relPopover) {
             relationPopoverSeenRef.current = true;
+          } else if (
+            mainLinks.length >= 1 &&
+            (relationPopoverSeenRef.current || mainLinks[0].relation_label.trim().length > 0)
+          ) {
+            advanceStep('auto_adding', 520);
+            return;
           }
-          setStep('pick_relation');
-          return;
-        }
-      } else if (step === 'pick_relation') {
-        if (relPopover) {
-          relationPopoverSeenRef.current = true;
-        } else if (
-          mainLinks.length >= 1 &&
-          (relationPopoverSeenRef.current || mainLinks[0].relation_label.trim().length > 0)
-        ) {
-          setStep('auto_adding');
-          return;
-        }
-      } else if (step === 'click_ai_link') {
-        if (mainLinks.length >= 3 && !state.aiBusyKind) {
-          window.setTimeout(() => {
-            document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]')?.click();
-          }, 120);
-          setStep('click_generate');
-          return;
-        }
-      } else if (step === 'click_generate') {
-        if (hasArticle && !state.aiBusyKind) {
-          onDismiss();
-          return;
+        } else if (step === 'click_ai_link') {
+          if (mainLinks.length >= 3 && !state.aiBusyKind) {
+            window.setTimeout(() => {
+              document.querySelector<HTMLButtonElement>('button[aria-label="适配视图"]')?.click();
+            }, demoMotion ? 500 : 120);
+            advanceStep('click_generate', 1050);
+            return;
+          }
+        } else if (step === 'click_generate') {
+          if (hasArticle && !state.aiBusyKind) {
+            onDismiss();
+            return;
+          }
         }
       }
 
@@ -509,23 +567,63 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
           const right = Math.min(vw - 4, Math.ceil(Math.max(...cardRects.map((r) => r.right)) + pad));
           const bottom = Math.min(vh - 4, Math.ceil(Math.max(...cardRects.map((r) => r.bottom)) + pad));
           setSpotlight({ top, left, width: Math.max(48, right - left), height: Math.max(48, bottom - top) });
+
+          if (demoMotion) {
+            const [a, b] = cardRects;
+            const c1 = a.left <= b.left ? a : b;
+            const c2 = a.left <= b.left ? b : a;
+            let sx: number;
+            let sy: number;
+            let ex: number;
+            let ey: number;
+            let cx: number;
+            let cy: number;
+            if (c2.left >= c1.right - 24) {
+              // Horizontal pair: arc gently from c1 right anchor to c2 left edge
+              sx = c1.right;
+              sy = c1.top + c1.height / 2;
+              ex = c2.left - 8;
+              ey = c2.top + c2.height / 2;
+              cx = (sx + ex) / 2;
+              cy = Math.min(sy, ey) - 24;
+            } else {
+              // Vertical pair: arc gently from top card bottom anchor to lower card top edge
+              const upper = a.top <= b.top ? a : b;
+              const lower = a.top <= b.top ? b : a;
+              sx = upper.left + upper.width / 2;
+              sy = upper.bottom;
+              ex = lower.left + lower.width / 2;
+              ey = lower.top - 8;
+              cx = Math.max(sx, ex) + 26;
+              cy = (sy + ey) / 2;
+            }
+            const nextD = `M ${Math.round(sx)} ${Math.round(sy)} Q ${Math.round(cx)} ${Math.round(cy)} ${Math.round(ex)} ${Math.round(ey)}`;
+            setConnectArc((prev) =>
+              prev && prev.d === nextD ? prev : { d: nextD, sx: Math.round(sx), sy: Math.round(sy) }
+            );
+          }
         } else if (cardRects.length === 1) {
           setSpotlight(padRect(cardRects[0], 10, vw, vh));
+          setConnectArc(null);
         }
       } else if (step === 'pick_relation') {
+        setConnectArc(null);
         if (relPopover) {
           setSpotlight(padRect(relPopover.getBoundingClientRect(), 2, vw, vh));
         }
       } else if (step === 'auto_adding') {
+        setConnectArc(null);
         if (canvasRect) {
           setSpotlight(padRect(canvasRect, -8, vw, vh));
         }
       } else if (step === 'click_ai_link') {
+        setConnectArc(null);
         const btn = findVisibleButtonByText('AI 关联');
         if (btn) {
           setSpotlight(padRect(btn.getBoundingClientRect(), 2, vw, vh));
         }
       } else if (step === 'click_generate') {
+        setConnectArc(null);
         const btn = findVisibleButtonByText('生成文章');
         if (btn) {
           setSpotlight(padRect(btn.getBoundingClientRect(), 2, vw, vh));
@@ -619,27 +717,30 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       ? 'rounded-xl'
       : 'rounded-2xl';
 
+  // During Web Demo result-reveal beats or active AI choreography, step the dim mask back so the canvas shines unobstructed
+  const revealPaused = demoMotion && (beatActive || Boolean(state.aiBusyKind));
+
   return (
     <>
       {/* 4-Panel Semi-Transparent Dim Backdrop: dims surroundings while leaving target 100% open & clickable */}
       <div
         aria-hidden="true"
-        className="fixed left-0 top-0 z-40"
+        className={`fixed left-0 top-0 z-40 ${demoMotion ? 'transition-opacity duration-200' : ''} ${revealPaused ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
         style={{ width: vw, height: topH, backgroundColor: dimBg }}
       />
       <div
         aria-hidden="true"
-        className="fixed left-0 z-40"
+        className={`fixed left-0 z-40 ${demoMotion ? 'transition-opacity duration-200' : ''} ${revealPaused ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
         style={{ top: bottomTop, width: vw, height: bottomH, backgroundColor: dimBg }}
       />
       <div
         aria-hidden="true"
-        className="fixed left-0 z-40"
+        className={`fixed left-0 z-40 ${demoMotion ? 'transition-opacity duration-200' : ''} ${revealPaused ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
         style={{ top: topH, width: leftW, height: spotlight.height, backgroundColor: dimBg }}
       />
       <div
         aria-hidden="true"
-        className="fixed z-40"
+        className={`fixed z-40 ${demoMotion ? 'transition-opacity duration-200' : ''} ${revealPaused ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
         style={{
           top: topH,
           left: rightLeft,
@@ -649,10 +750,53 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
         }}
       />
 
+      {/* Web Demo Step 4: Non-blocking flowing dashed Bezier arc cue from Card #1 anchor toward Card #2 */}
+      {demoMotion && !revealPaused && step === 'connect_cards' && connectArc && (
+        <svg
+          aria-hidden="true"
+          width={vw}
+          height={vh}
+          className="pointer-events-none fixed inset-0 z-40 overflow-visible"
+        >
+          <defs>
+            <marker
+              id="guide-arc-arrow"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6.5"
+              markerHeight="6.5"
+              orient="auto"
+            >
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+          <circle
+            cx={connectArc.sx}
+            cy={connectArc.sy}
+            r={8}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={2}
+            className="demo-arc-anchor-pulse"
+          />
+          <path
+            d={connectArc.d}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={2.2}
+            strokeLinecap="round"
+            strokeDasharray="6 6"
+            markerEnd="url(#guide-arc-arrow)"
+            className="demo-arc-flow"
+          />
+        </svg>
+      )}
+
       {/* Crisp Non-Blocking Highlight Frame tightly hugging Target Cutout */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed z-40 ${frameRadiusClass}`}
+        className={`pointer-events-none fixed z-40 ${frameRadiusClass} ${demoMotion ? 'transition-opacity duration-200' : ''} ${revealPaused ? 'opacity-0' : 'opacity-100'}`}
         style={{
           top: spotlight.top,
           left: spotlight.left,
@@ -684,43 +828,46 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       </div>
 
       {/* Floating Tooltip Bubble dynamically anchored next to target (never covers or blocks clicks) */}
-      <div
-        ref={tooltipRef}
-        role="dialog"
-        aria-label="新手引导提示"
-        className="fixed z-50 w-[268px] max-w-[calc(100vw-24px)] rounded-xl border px-3.5 py-3 shadow-lg"
-        style={{
-          top: tipPos.top,
-          left: tipPos.left,
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-strong)',
-          color: 'var(--text-primary)',
-        }}
-      >
-        <div className="flex items-start gap-2">
-          {(step === 'editor_typing' || step === 'auto_adding') && (
-            <Loader2
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin"
-              style={{ color: 'var(--accent)' }}
-            />
-          )}
-          <p className="text-[13px] font-medium leading-snug">{meta.text}</p>
-        </div>
+      {!revealPaused && (
+        <div
+          key={demoMotion ? step : 'static'}
+          ref={tooltipRef}
+          role="dialog"
+          aria-label="新手引导提示"
+          className={`fixed z-50 w-[268px] max-w-[calc(100vw-24px)] rounded-xl border px-3.5 py-3 shadow-lg ${demoMotion ? 'demo-guide-tooltip-in' : ''}`}
+          style={{
+            top: tipPos.top,
+            left: tipPos.left,
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-strong)',
+            color: 'var(--text-primary)',
+          }}
+        >
+          <div className="flex items-start gap-2">
+            {(step === 'editor_typing' || step === 'auto_adding') && (
+              <Loader2
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin"
+                style={{ color: 'var(--accent)' }}
+              />
+            )}
+            <p className="text-[13px] font-medium leading-snug">{meta.text}</p>
+          </div>
 
-        <div className="mt-2.5 flex items-center justify-between text-[11px]">
-          <span className="font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
-            {meta.num}
-          </span>
-          <button
-            type="button"
-            onClick={onDismiss}
-            className="cursor-pointer transition-opacity hover:opacity-75"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            跳过指引
-          </button>
+          <div className="mt-2.5 flex items-center justify-between text-[11px]">
+            <span className="font-mono tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {meta.num}
+            </span>
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="cursor-pointer transition-opacity hover:opacity-75"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              跳过指引
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </>
   );
 };

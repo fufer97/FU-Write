@@ -89,7 +89,7 @@ const DemoWorkspaceInner: React.FC<{
 
   return (
     <div
-      className="flex h-screen w-screen flex-col overflow-hidden"
+      className="demo-motion-stage flex h-screen w-screen flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg-window)', color: 'var(--text-primary)' }}
     >
       {/* Ultra-clean top bar */}
@@ -180,11 +180,12 @@ const DemoWorkspaceInner: React.FC<{
         <ToastViewport toasts={store.state.toasts} onDismiss={store.dismissToast} />
       </div>
 
-      {/* Shared 7-step semi-transparent spotlight onboarding overlay */}
+      {/* Shared 7-step semi-transparent spotlight onboarding overlay (Web Demo motion choreography enabled) */}
       <OnboardingGuide
         store={store}
         topicId={DEMO_MAIN_TOPIC_ID}
         active={directorActive}
+        demoMotion
         onDismiss={() => setDirectorActive(false)}
       />
     </div>
