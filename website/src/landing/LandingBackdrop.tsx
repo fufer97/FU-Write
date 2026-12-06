@@ -14,14 +14,15 @@ interface FragmentCard {
   c2: [number, number];
 }
 
-// Coordinates live in a 1440 × 900 frame; `slice` keeps them proportional on any desktop size
+// Coordinates live in a 1440 × 820 frame anchored BELOW the top header (`top-16`),
+// using `meet` so top cards never clip upward into the `FuWrite` / `@fufu` header at any aspect ratio.
 const CARDS: FragmentCard[] = [
-  { x: 56, y: 124, w: 168, h: 76, rot: -3, lines: [0.82, 0.58], from: [224, 162], c1: [276, 170], c2: [250, 360], to: [312, 392] },
-  { x: 88, y: 430, w: 152, h: 66, rot: 2, lines: [0.78, 0.5], from: [240, 463], c1: [272, 463], c2: [282, 482], to: [312, 486] },
-  { x: 44, y: 694, w: 178, h: 80, rot: -1.5, lines: [0.86, 0.66, 0.4], from: [222, 734], c1: [276, 730], c2: [270, 662], to: [312, 640] },
-  { x: 1218, y: 150, w: 166, h: 72, rot: 2.5, lines: [0.8, 0.54], from: [1218, 186], c1: [1164, 196], c2: [1190, 372], to: [1128, 404] },
-  { x: 1196, y: 474, w: 172, h: 80, rot: -2, lines: [0.84, 0.62, 0.36], from: [1196, 514], c1: [1166, 514], c2: [1158, 520], to: [1128, 522] },
-  { x: 1234, y: 722, w: 150, h: 64, rot: 1.5, lines: [0.74, 0.48], from: [1234, 754], c1: [1180, 752], c2: [1172, 686], to: [1128, 668] },
+  { x: 40, y: 108, w: 164, h: 74, rot: -2.8, lines: [0.82, 0.58], from: [204, 145], c1: [262, 156], c2: [244, 316], to: [308, 344] },
+  { x: 64, y: 374, w: 150, h: 66, rot: 2, lines: [0.78, 0.5], from: [214, 407], c1: [256, 407], c2: [272, 424], to: [308, 430] },
+  { x: 36, y: 618, w: 174, h: 78, rot: -1.5, lines: [0.86, 0.66, 0.4], from: [210, 657], c1: [266, 652], c2: [264, 594], to: [308, 574] },
+  { x: 1236, y: 128, w: 164, h: 72, rot: 2.5, lines: [0.8, 0.54], from: [1236, 164], c1: [1178, 174], c2: [1196, 326], to: [1132, 356] },
+  { x: 1218, y: 410, w: 168, h: 78, rot: -2, lines: [0.84, 0.62, 0.36], from: [1218, 449], c1: [1176, 449], c2: [1166, 456], to: [1132, 460] },
+  { x: 1244, y: 642, w: 150, h: 64, rot: 1.5, lines: [0.74, 0.48], from: [1244, 674], c1: [1188, 672], c2: [1178, 616], to: [1132, 598] },
 ];
 
 // Staggered start so the six streams never pulse in unison
@@ -46,9 +47,8 @@ function usePrefersReducedMotion(): boolean {
 
 /**
  * Landing backdrop: the app's own canvas dot grid, fading toward the edges, with a few faint
- * inspiration capsules drifting in the margins. Dashed links flow from each capsule into the
- * product preview, and a small spark travels along them now and then — fragments flowing into
- * the article. Theme-aware (CSS variables only), non-interactive, honors reduced motion.
+ * inspiration capsules drifting in the margins below the header. Dashed links flow from each
+ * capsule into the product preview, and a small spark travels along them now and then.
  */
 export const LandingBackdrop: React.FC = () => {
   const reducedMotion = usePrefersReducedMotion();
@@ -58,9 +58,9 @@ export const LandingBackdrop: React.FC = () => {
       <div className="landing-dot-field absolute inset-0" />
 
       <svg
-        className="absolute inset-0 hidden h-full w-full lg:block"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-x-0 bottom-0 top-16 hidden h-[calc(100%-4rem)] w-full lg:block"
+        viewBox="0 0 1440 820"
+        preserveAspectRatio="xMidYMid meet"
       >
         {CARDS.map((card, i) => (
           <path
