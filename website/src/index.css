@@ -32,56 +32,69 @@ body {
   background-size: 24px 24px;
 }
 
-/* Landing backdrop: app canvas dot grid, quiet behind the headline, fading out toward the edges */
-.landing-dot-field {
-  background-image: radial-gradient(circle, var(--dot-grid) 1.1px, transparent 1.2px);
-  background-size: 24px 24px;
-  background-position: center top;
-  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, rgba(0, 0, 0, 0.35) 0%, #000 46%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
-  mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, rgba(0, 0, 0, 0.35) 0%, #000 46%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
+/* Landing fine matte cool-white art paper surface (seamless #f7f8fa base matching SVG deckle edge) */
+.landing-paper-surface {
+  background-color: #f7f8fa;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.022) 0.7px, transparent 0.7px);
+  background-size: 16px 16px;
 }
 
-/* Dashes stream from each capsule toward the product preview */
-@keyframes landingLinkFlow {
-  from {
-    stroke-dashoffset: 24;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
+/* Soft edge feathering for window-anchored foreground cloud puff (no rectangular PNG edge) */
+.landing-fg-cloud-mask {
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 18%, rgba(0, 0, 0, 0.96) 46%, #000 100%),
+    linear-gradient(180deg, #000 0%, #000 62%, transparent 98%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 18%, rgba(0, 0, 0, 0.96) 46%, #000 100%),
+    linear-gradient(180deg, #000 0%, #000 62%, transparent 98%);
+  mask-composite: intersect;
 }
 
-.landing-link-flow {
-  animation: landingLinkFlow 2.4s linear infinite;
-}
-
-/* Capsules drift a few pixels, slowly, out of phase with each other */
-@keyframes landingCardDrift {
+/* Slow dual-layer atmospheric cloud parallax (back sky + foreground sunlit cloud puffs) */
+@keyframes landingSkyDrift {
   0%,
   100% {
-    transform: translate(0, 0);
+    transform: scale(1.06) translate3d(0px, 0px, 0);
   }
   50% {
-    transform: translate(1.5px, -4px);
+    transform: scale(1.06) translate3d(-14px, -4px, 0);
   }
 }
 
-.landing-card-drift {
-  animation: landingCardDrift 9s ease-in-out infinite;
+.landing-sky-drift {
+  animation: landingSkyDrift 34s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes landingFgCloudDrift {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0);
+  }
+  50% {
+    transform: translate3d(18px, -5px, 0);
+  }
+}
+
+.landing-fg-cloud-drift {
+  animation: landingFgCloudDrift 24s ease-in-out infinite;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .landing-link-flow,
-  .landing-card-drift {
+  .landing-sky-drift,
+  .landing-fg-cloud-drift {
     animation: none !important;
+    transform: none !important;
   }
 }
 
 /* Single crisp entrance on load (unslop motion pass: ease-out, no bounce, no loops) */
 @keyframes galleryReveal {
   from {
-    opacity: 0.25;
-    transform: translateY(6px);
+    opacity: 0.75;
+    transform: translateY(5px);
   }
   to {
     opacity: 1;

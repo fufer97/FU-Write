@@ -13,7 +13,6 @@ function readRouteFromHash(): RouteView {
 
 export const App: React.FC = () => {
   const [route, setRoute] = useState<RouteView>(readRouteFromHash);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [previewToast, setPreviewToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -26,9 +25,12 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  // Landing page is fixed bright daytime sunlit art-paper aesthetic; DemoApp manages its own theme toggle
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    if (route === 'landing') {
+      document.documentElement.dataset.theme = 'light';
+    }
+  }, [route]);
 
   useEffect(() => {
     return () => {
@@ -65,11 +67,7 @@ export const App: React.FC = () => {
       {route === 'demo' ? (
         <DemoApp onBackToLanding={() => navigate('landing')} />
       ) : (
-        <LandingPage
-          theme={theme}
-          onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-          onOpenDemo={handleOpenDemo}
-        />
+        <LandingPage onOpenDemo={handleOpenDemo} />
       )}
 
       {previewToast && (
