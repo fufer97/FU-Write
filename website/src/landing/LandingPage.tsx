@@ -108,10 +108,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
         />
       </div>
 
-      {/* Desktop left matte art paper sheet + organic Aperture-curve hand-torn vertical edge */}
+      {/* Desktop left matte art paper sheet + organic Aperture-curve hand-torn vertical edge
+          Layered above the screenshot (z-30 > right section z-20) so the hand-torn deckle edge
+          gently overlaps the left slice of the FuWrite window and casts a tactile shadow onto it */}
       <div
         aria-hidden="true"
-        className="landing-paper-surface pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[30%] xl:w-[27%] lg:block"
+        className="landing-paper-surface pointer-events-none absolute inset-y-0 left-0 z-30 hidden w-[33%] xl:w-[31%] lg:block"
       >
         <svg
           className="absolute inset-y-0 left-[calc(100%-2px)] h-full w-[136px] overflow-visible"
@@ -157,10 +159,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
         </div>
       </header>
 
-      {/* Main Hero Composition */}
-      <main className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center lg:flex-row lg:items-center lg:pb-10 lg:pl-14 lg:pr-12 lg:pt-2 xl:pl-16 xl:pr-12">
+      {/* Main Hero Composition (no z-index on main so left copy z-40 sits above torn paper z-30, while right showcase z-20 tucks behind it) */}
+      <main className="relative mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center lg:flex-row lg:items-center lg:pb-10 lg:pl-14 lg:pr-12 lg:pt-2 xl:pl-16 xl:pr-12">
         {/* Left Column: Apple SF Pro Display / PingFang SC Typography + 2 Pill Actions */}
-        <section className="landing-paper-surface relative z-20 px-6 pb-10 pt-6 sm:px-10 lg:w-[31%] lg:shrink-0 lg:bg-none lg:px-0 lg:pb-8 lg:pr-6 lg:pt-0 xl:w-[29%]">
+        <section className="landing-paper-surface relative z-40 px-6 pb-10 pt-6 sm:px-10 lg:w-[31%] lg:shrink-0 lg:bg-none lg:px-0 lg:pb-8 lg:pr-6 lg:pt-0 xl:w-[29%]">
           <div className="gallery-reveal max-w-[360px]">
             <h1 className="text-[36px] font-semibold leading-[1.15] tracking-[-0.035em] text-[#0f172a] sm:text-[44px] xl:text-[52px]">
               灵感碎光，
@@ -195,8 +197,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
           </div>
         </section>
 
-        {/* Right Showcase Stage: Full Uncropped FuWrite Window straddling Torn Edge + Foreground Clouds */}
-        <section className="relative flex-1 lg:pl-2">
+        {/* Right Showcase Stage: Full Uncropped FuWrite Window tucked slightly behind Torn Edge + Foreground Clouds */}
+        <section className="relative z-20 flex-1 lg:pl-2">
           {/* Mobile horizontal organic hand-torn paper + sky backdrop */}
           <div
             aria-hidden="true"
