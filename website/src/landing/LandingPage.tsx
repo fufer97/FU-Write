@@ -138,16 +138,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
         </svg>
       </div>
 
-      {/* Quiet Top Bar: brand left on matte paper, @fufu frosted pill right over sky */}
-      <header className="relative z-40 mx-auto flex h-16 w-full max-w-[1440px] shrink-0 items-center justify-between px-6 sm:px-10 lg:pl-14 lg:pr-12 xl:pl-16 xl:pr-12">
-        <a
-          href="#/"
-          className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[#111827]"
-        >
-          <Feather className="h-4 w-4 text-[#0f766e]" strokeWidth={1.75} />
-          <span>FuWrite</span>
-        </a>
-
+      {/* Quiet Top Bar: @fufu frosted pill right over sky (brand lockup lives as the Hero title) */}
+      <header className="relative z-40 mx-auto flex h-16 w-full max-w-[1440px] shrink-0 items-center justify-end px-6 sm:px-10 lg:pl-14 lg:pr-12 xl:pl-16 xl:pr-12">
         <div className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/84 py-1 pl-1 pr-3 text-xs font-medium text-[#1e293b] shadow-[0_4px_16px_rgba(12,38,86,0.10)] backdrop-blur-md">
           <img
             src={authorAvatar}
@@ -161,13 +153,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
 
       {/* Main Hero Composition */}
       <main className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center lg:flex-row lg:items-center lg:pb-10 lg:pl-14 lg:pr-12 lg:pt-2 xl:pl-16 xl:pr-12">
-        {/* Left Column: Apple SF Pro Display / PingFang SC Typography + 2 Pill Actions */}
+        {/* Left Column: Feather Brand Lockup + Subtitle + 2 Pill Actions */}
         <section className="relative z-40 px-6 pb-10 pt-6 sm:px-10 lg:w-[31%] lg:shrink-0 lg:px-0 lg:pb-8 lg:pr-6 lg:pt-0 xl:w-[29%]">
           <div className="gallery-reveal max-w-[360px]">
-            <h1 className="text-[36px] font-semibold leading-[1.15] tracking-[-0.035em] text-[#0f172a] sm:text-[44px] xl:text-[52px]">
-              灵感碎光，
-              <br />
-              落笔成章
+            <h1 className="inline-flex items-center gap-3 text-[40px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#0f172a] sm:text-[48px] xl:text-[54px]">
+              <Feather
+                className="h-9 w-9 shrink-0 text-[#0f766e] sm:h-11 sm:w-11 xl:h-12 xl:w-12"
+                strokeWidth={1.85}
+                aria-hidden="true"
+              />
+              <span>FuWrite</span>
             </h1>
 
             <p className="mt-4 text-[15px] font-normal leading-[1.65] text-[#475569] sm:text-[16px]">
