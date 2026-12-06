@@ -41,6 +41,42 @@ body {
   mask-image: radial-gradient(ellipse 78% 72% at 50% 44%, rgba(0, 0, 0, 0.35) 0%, #000 46%, rgba(0, 0, 0, 0.6) 74%, transparent 100%);
 }
 
+/* Dashes stream from each capsule toward the product preview */
+@keyframes landingLinkFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.landing-link-flow {
+  animation: landingLinkFlow 2.4s linear infinite;
+}
+
+/* Capsules drift a few pixels, slowly, out of phase with each other */
+@keyframes landingCardDrift {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(1.5px, -4px);
+  }
+}
+
+.landing-card-drift {
+  animation: landingCardDrift 9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-link-flow,
+  .landing-card-drift {
+    animation: none !important;
+  }
+}
+
 /* Single crisp entrance on load (unslop motion pass: ease-out, no bounce, no loops) */
 @keyframes galleryReveal {
   from {
