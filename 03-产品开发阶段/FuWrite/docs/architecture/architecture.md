@@ -1,7 +1,7 @@
 ---
 document: architecture
 status: confirmed
-updated: "2026-12-02"
+updated: "2026-12-06"
 ---
 
 # FuWrite 技术架构
@@ -14,7 +14,7 @@ updated: "2026-12-02"
 |---|---|---|---|
 | 桌面端外壳与原生内核（`backend/`） | **Tauri v2**（Rust 稳定版 + `tauri-plugin-dialog` + `tauri-plugin-notification` + macOS 原生 Tray 菜单栏） | 承载 macOS 原生窗口（红叉隐藏常驻）、右上角极简小毛笔菜单栏与居中偏上速记独立弹窗（保存发系统通知横幅）、本地 SQLite 读写、macOS Keychain 凭据管理、无状态 HTTP 大模型调度、本地 Diff 校验与原生 `.md` 导出 | 贴合 FuWrite「体积小（~15–20MB）、启动快、常驻省内存」的轻量工具定位；支持直接复用已验收的 Web 原型界面，同时彻底摆脱浏览器跨域（CORS）与临时存储限制；支持本机 Apple Silicon (`arm64`) 直接编译 `FuWrite.app` |
 | 前端界面层（`frontend/`） | **React 19 + TypeScript 5.8 + Vite 6 + Tailwind CSS 4 + Lucide React** | 渲染左侧工作区、无限逻辑画布（实虚双态/磁吸锚点/缺口与采访气泡）、成文工作台（固定 `240px↔540px` 双态/毛玻璃聚光灯/零遮挡微调胶囊/双视图）、设置面板与就地 3 行配置浮层 | 与 `../Raw/5-前端原型/` 技术栈 100% 同源，可直接移植已评审通过的双模 CSS Token（`src/index.css`）、领域类型（`domain.ts`）、拓扑阅读序与图谱指纹（`graph.ts`）及 Web Audio 微音效（`sound.ts`），零视觉降级 |
-| 数据持久化与安全存储 | **本地 SQLite（`rusqlite`，WAL 模式）** + **macOS Keychain（Security Framework / `keyring`）** | 业务数据（含主题拖拽排序 `Topic.sort_order` 与多服务商配置元数据）永久落盘于 `~/Library/Application Support/FuWrite/data.sqlite`；采用「一个 Key 一张卡片」形态，各服务商卡片 API Key 明文物理隔离存储于 macOS 钥匙串（`Service = com.inspirationwriter.app`，各卡独立 `Account = iw.byok.<profile_id>`，当前激活卡兼容映射 `iw.byok.default`） | 单文件零运维、支持事务与乐观锁 `version` 并发保护、重启/断网零丢数；Keychain 硬件/系统级加密，支持一键切换服务商免重贴 Key，同时确保 SQLite 与本地审计日志 100% 零明文密钥 |
+| 数据持久化与安全存储 | **本地 SQLite（`rusqlite`，WAL 模式，Schema v3）** + **本地 `AES-256-GCM` 加密保险箱（`ring`，`.vault.enc`，权限 `0600`）** | 业务数据（含主题拖拽排序 `Topic.sort_order`、标签管理 `delete_tag`、`AppPref` 偏好 `auto_fit_canvas`/`auto_expand_article` 及多服务商配置元数据）永久落盘于 `~/Library/Application Support/FuWrite/data.sqlite`；采用「一个 Key 一张卡片」形态，各服务商 API Key 明文通过应用私有目录内 `AES-256-GCM` 加密保险箱隔离存储（消除未签名版 macOS 钥匙串弹窗） | 单文件零运维、支持可嵌套 Savepoint 事务与乐观锁 `version` 并发保护、重启/断网零丢数；`0600` 加密保险箱确保存盘零明文密钥且支持本机持续迭代覆盖安装平滑保留用户 Key |
 | AI 调度与质量防漂移层 | **Rust `reqwest`（标准 OpenAI Chat Completions 兼容协议，30s 硬超时）** + **本地字符级 LCS/Myers Diff 校准引擎** | 无状态按需调用用户自带 BYOK 模型（默认内置 DeepSeek / MiMo / GLM 快捷预设 + 支持新增自定义服务商）；注入 `Humanizer-zh` 精简规则核与口吻锚点；本地执行原话防漂移 Diff 与 `CONCAT_ONLY` `<85%` 原话保留率熔断降级 | 由 Rust 本地内核直连第三方 HTTPS 接口（兼容 `http://localhost` / `127.0.0.1`），无 CORS 拦阻、严格受控 30s 超时与单主题最小上下文隔离；不盲信弱模型回包，本地程序化守住 `DOC-01`/`DOC-02` |
 | 自动化验证工具链 | **Vitest + Testing Library**（前端交互与纯函数）+ **Cargo Test**（Rust 数据层/状态机/Diff/净化断言）+ **Playwright**（真实 UI 与双模视觉走查） | 为 `F001`~`F007` 的每条 `AC-FNNN-NNN` 与 `evals/FNNN.json` 提供真实可重复执行的检查证据 | 覆盖前后端状态机、原话防漂移、3 档缓存命中、安全脱敏扫描与固定布局防挤压验证 |
 
@@ -29,7 +29,7 @@ updated: "2026-12-02"
   - `ai/`：无状态 OpenAI 兼容调度器（内置 DeepSeek / MiMo / GLM 预设元数据 + 自定义服务商配置）、单主题最小上下文构造器、并发防重入锁、单槽 `PendingAITask` 挂起续跑、Prompt 装配（含 `Humanizer-zh` 精简规则核与口吻锚点）、本地守卫 `ERR-CV-011`、字符级 LCS/Myers Diff 原话校准与 85% 熔断器；
   - `macos/`：顶部菜单栏极简小毛笔图标 Tray（严格按 V1.1 下拉菜单：`输入灵感 / 打开主窗口 / 退出`，一期不注册全局快捷键）、主窗口红叉隐藏常驻、屏幕正中偏上独立「输入灵感」轻量弹窗与 `tauri-plugin-notification` 系统通知横幅，以及原生 `.md` 文件保存对话框；
   - `export/`：纯净 Markdown 净化断言管线（零高亮/锚点残留）。
-- **根目录跨服务文件**：仅保留项目级文档（`README.md`、`AGENTS.md`、`THIRD_PARTY_LICENSES.md`、`docs/`、`evals/`），不堆放零散构建脚本；开发联调与打包命令统一沉淀在 `frontend/package.json` 与 `backend/Cargo.toml`（并在 `F001` 初始化真实工程后回填至 `README.md` 与 `AGENTS.md`）。
+- **根目录跨服务文件**：仅保留项目级文档（`README.md`、`AGENTS.md`、`THIRD_PARTY_LICENSES.md`、`docs/`、`evals/`），不堆放零散构建脚本；开发联调与打包命令统一沉淀在 `frontend/package.json` 与 `backend/Cargo.toml`。仓库顶层另设 `website/` 静态宣传与离线交互预览工程（通过 `@fuwrite` 别名直接复用 `frontend/src` 组件，内置纯浏览器内存模拟 IPC、演示场景初始化、7 步动态定位新手引导与 `.demo-motion-stage` 专属步间动效，产出单文件 HTML 静态包，与 Mac 客户端零耦合且完全无真实 Key）。
 
 ## 请求、数据与运行链
 

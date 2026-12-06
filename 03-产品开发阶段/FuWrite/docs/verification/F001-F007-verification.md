@@ -1,6 +1,6 @@
 # FuWrite F001–F007 实现与验证记录
 
-- **记录日期**：2026-12-02
+- **最近更新日期**：2026-12-06（`v1.1.0`）
 - **覆盖范围**：`F001` ~ `F007` 全量代码实现、绑定 Evals、自动化测试与本机 `arm64` `FuWrite.app` 打包
 - **环境**：macOS Apple Silicon (`arm64`) · Node `v24.12.0` · npm `11.6.2` · Rust `1.100.1` (`stable-aarch64-apple-darwin`)
 
@@ -25,6 +25,7 @@
 | `PSD-012` `oil-tone` + VibeHub 11 条中文口癖 + 强制两轮去 AI 味流水线 | `cargo test` + `npm test && npm run build` + 3 项规范校验 + `tauri build --bundles app` | `0` | Rust **10/10**（含 `scan_ai_flavor_hints` 34 条规则 0 误报检验、Mock HTTP 强制两轮洗稿全链路校验）、前端 **10/10**、3 项规范校验 `ok: true`；`THIRD_PARTY_LICENSES.md` 与「关于」页已补齐 `oil-oil/oil-tone` MIT 致谢 |
 | AI 关联空关系优先 + 清空历史 + MD 排版/空行修复 | `cargo test` + `npm test && npm run build` + `tauri build --bundles app` | `0` | Rust **10/10**（含 `clear_article_versions` 与 `normalize_span_markdown_spacing` 标题空行兜底）、前端 **11/11**（含历史弹层「清空历史 → 确认清空」）、3 项规范校验 `ok: true` |
 | `PSD-013` 纯 Markdown 成文重构 + 大纲逐节 + 最小改动 Pass 2 + 走查全量修复 | `cargo test` + `npm test && npm run build` + 3 项规范校验 + `tauri build --bundles app` | `0` | Rust **10/10**（含 `postprocess_markdown`、`attribute_markdown_to_spans`、`compute_style_anchor` 去误判、`parse_and_repair_outline` 100% 覆盖补漏与 3 步纯 MD 管线测试）、前端 **11/11**、3 项规范校验 `ok: true` |
+| `v1.1.0`（`PSD-014`）全量升级 + 网页 Demo 7 步动态引导与步间动效 + Mac 端免引导发布 | `cargo test` + `npm test && npm run build` + `website build:single` + 多视口浏览器实测 + `tauri build --bundles app` + 密钥全扫 | `0` | Rust **11/11**（含 Schema v3 迁移 `auto_fit_canvas`/`auto_expand_article`、`delete_tag` 不删卡片、拆解严格继承母卡标签）；前端 **14/14**（含成文区默认折叠、设置标签管理、拆解原件自由拖动、关联弹窗单击选中+隐藏预设+全局「确定」）；网页单文件多视口（`1440×900` + `1024×720`）端到端浏览器实测全项 PASS（0 控制台报错）；代码/网页单文件/二进制密钥全扫 0 真实 Key 残留 |
 
 ---
 
