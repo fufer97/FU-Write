@@ -90,7 +90,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
       {/* Desktop full-bleed right sunlit sky & drifting volumetric cumulus layer */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 z-0 hidden w-[65%] overflow-hidden lg:block"
+        className="pointer-events-none absolute inset-y-0 right-0 z-0 hidden w-[76%] overflow-hidden lg:block"
       >
         <img
           src={skyCloudsBg}
@@ -111,10 +111,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
       {/* Desktop left matte art paper sheet + organic Aperture-curve hand-torn vertical edge */}
       <div
         aria-hidden="true"
-        className="landing-paper-surface pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[39%] xl:w-[38%] lg:block"
+        className="landing-paper-surface pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-[30%] xl:w-[27%] lg:block"
       >
         <svg
-          className="absolute inset-y-0 left-[calc(100%-2px)] h-full w-[142px] overflow-visible"
+          className="absolute inset-y-0 left-[calc(100%-2px)] h-full w-[136px] overflow-visible"
           viewBox="0 0 152 900"
           preserveAspectRatio="none"
         >
@@ -137,7 +137,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
       </div>
 
       {/* Quiet Top Bar: brand left on matte paper, @fufu frosted pill right over sky */}
-      <header className="relative z-40 mx-auto flex h-16 w-full max-w-[1440px] shrink-0 items-center justify-between px-6 sm:px-10 lg:px-14">
+      <header className="relative z-40 mx-auto flex h-16 w-full max-w-[1440px] shrink-0 items-center justify-between px-6 sm:px-10 lg:pl-14 lg:pr-12 xl:pl-16 xl:pr-12">
         <a
           href="#/"
           className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[#111827]"
@@ -158,10 +158,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
       </header>
 
       {/* Main Hero Composition */}
-      <main className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center lg:flex-row lg:items-center lg:px-14 lg:pb-10 lg:pt-2">
+      <main className="relative z-20 mx-auto flex w-full max-w-[1440px] flex-1 flex-col justify-center lg:flex-row lg:items-center lg:pb-10 lg:pl-14 lg:pr-12 lg:pt-2 xl:pl-16 xl:pr-12">
         {/* Left Column: Apple SF Pro Display / PingFang SC Typography + 2 Pill Actions */}
-        <section className="landing-paper-surface relative z-20 px-6 pb-10 pt-6 sm:px-10 lg:w-[39%] lg:shrink-0 lg:bg-none lg:px-0 lg:pb-8 lg:pr-8 lg:pt-0 xl:w-[37%]">
-          <div className="gallery-reveal max-w-[400px]">
+        <section className="landing-paper-surface relative z-20 px-6 pb-10 pt-6 sm:px-10 lg:w-[31%] lg:shrink-0 lg:bg-none lg:px-0 lg:pb-8 lg:pr-6 lg:pt-0 xl:w-[29%]">
+          <div className="gallery-reveal max-w-[360px]">
             <h1 className="text-[36px] font-semibold leading-[1.15] tracking-[-0.035em] text-[#0f172a] sm:text-[44px] xl:text-[52px]">
               灵感碎光，
               <br />
@@ -235,7 +235,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
 
           <div className="relative z-20 px-5 pb-14 pt-12 sm:px-10 lg:px-0 lg:py-0">
             {/* Stage wrapper so foreground cloud puffs stay anchored to the window's bottom-right rim at every viewport height */}
-            <div className="relative mx-auto w-full max-w-[820px] lg:ml-auto lg:mr-0">
+            <div className="relative mx-auto w-full max-w-[936px] lg:ml-auto lg:mr-0">
               {/* Crisp Full-Frame FuWrite macOS App Window — 100% opaque & uncropped, gently bridging the torn seam */}
               <div
                 className="relative z-20 w-full overflow-hidden rounded-2xl border border-white/85 bg-white"
@@ -255,7 +255,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
               {/* Window-anchored drifting sunlit foreground cloud puff kissing the bottom / bottom-right corner */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -bottom-10 -right-7 z-30 w-[68%] select-none sm:-bottom-12 sm:-right-10 lg:-bottom-16 lg:-right-14 lg:w-[70%]"
+                className="pointer-events-none absolute -bottom-10 -right-7 z-30 w-[68%] select-none sm:-bottom-12 sm:-right-10 lg:-bottom-16 lg:-right-14 lg:w-[64%]"
               >
                 <img
                   src={cloudForeground}
@@ -273,7 +273,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
       {/* Subtle ambient bottom-right cloud cushion anchoring taller desktop viewports */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-0 z-10 hidden w-[60%] overflow-hidden lg:block"
+        className="pointer-events-none absolute bottom-0 right-0 z-10 hidden w-[68%] overflow-hidden lg:block"
         style={{ height: '18%' }}
       >
         <img
