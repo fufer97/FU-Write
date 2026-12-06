@@ -46,42 +46,15 @@ const TORN_VERTICAL_FIBER =
   'L 135.3 877 L 134.5 884 L 142.8 894 L 145.2 900 L 0 900 Z';
 
 /**
- * Hand-torn organic horizontal paper edge (mobile split) with deckled cotton fiber rim.
- */
-const TORN_HORIZONTAL_PATH =
-  'M 0 0 L 800 0 L 800 11.2 L 787 8.0 L 776 13.2 L 767 10.5 L 751 17.2 L 740 12.7 ' +
-  'L 724 13.7 L 712 15.3 L 697 17.9 L 686 21.1 L 672 19.9 L 659 20.0 L 643 24.8 L 627 22.6 ' +
-  'L 616 20.5 L 607 24.7 L 591 24.4 L 575 18.2 L 564 22.4 L 555 17.7 L 540 22.6 L 524 23.8 ' +
-  'L 512 20.7 L 496 25.3 L 483 26.1 L 475 26.2 L 461 27.1 L 445 25.6 L 430 28.3 L 420 31.8 ' +
-  'L 406 28.0 L 398 28.9 L 390 34.1 L 376 30.5 L 360 36.0 L 345 30.0 L 330 34.6 L 321 29.5 ' +
-  'L 305 28.0 L 290 32.3 L 276 28.9 L 268 29.8 L 258 28.8 L 250 28.0 L 239 23.3 L 224 23.0 ' +
-  'L 210 28.8 L 201 28.3 L 191 24.2 L 180 28.3 L 171 24.6 L 161 24.2 L 150 29.3 L 136 32.1 ' +
-  'L 122 29.5 L 110 30.7 L 101 30.0 L 87 28.8 L 75 28.5 L 64 26.2 L 49 25.5 L 41 29.3 ' +
-  'L 33 24.1 L 24 26.0 L 15 26.7 L 5 20.9 L 0 22.0 Z';
-
-const TORN_HORIZONTAL_FIBER =
-  'M 0 0 L 800 0 L 800 14.8 L 787 11.6 L 776 16.8 L 767 14.1 L 751 20.8 L 740 16.3 ' +
-  'L 724 17.3 L 712 18.9 L 697 21.5 L 686 24.7 L 672 23.5 L 659 23.6 L 643 28.4 L 627 26.2 ' +
-  'L 616 24.1 L 607 28.3 L 591 28.0 L 575 21.8 L 564 26.0 L 555 21.3 L 540 26.2 L 524 27.4 ' +
-  'L 512 24.3 L 496 28.9 L 483 29.7 L 475 29.8 L 461 30.7 L 445 29.2 L 430 31.9 L 420 35.4 ' +
-  'L 406 31.6 L 398 32.5 L 390 37.7 L 376 34.1 L 360 39.6 L 345 33.6 L 330 38.2 L 321 33.1 ' +
-  'L 305 31.6 L 290 35.9 L 276 32.5 L 268 33.4 L 258 32.4 L 250 31.6 L 239 26.9 L 224 26.6 ' +
-  'L 210 32.4 L 201 31.9 L 191 27.8 L 180 31.9 L 171 28.2 L 161 27.8 L 150 32.9 L 136 35.7 ' +
-  'L 122 33.1 L 110 34.3 L 101 33.6 L 87 32.4 L 75 32.1 L 64 29.8 L 49 29.1 L 41 32.9 ' +
-  'L 33 27.7 L 24 29.6 L 15 30.3 L 5 24.5 L 0 25.6 Z';
-
-/**
  * Editorial daytime split hero inspired by Aperture:
- * - Left: fine matte cool-white art paper with organic torn deckled edge & cast shadow
- * - Right: sunlit cobalt-azure sky & volumetric cumulus clouds with slow gentle drift
- * - Center-right: crisp uncropped FuWrite app window straddling the torn-paper edge,
- *   gently kissed along its lower/bottom-right rim by drifting foreground white clouds
- * - Fixed bright daytime palette (theme switching lives inside the app preview only)
+ * - Desktop: left matte cool-white art paper with torn deckled arc, right sunlit sky & drifting clouds,
+ *   full uncropped FuWrite window bridging the seam, and bottom-right foreground cloud overlap.
+ * - Mobile: pure clean white canvas with brand lockup, actions, and FuWrite preview (no clouds).
  */
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
   return (
     <div
-      className="landing-paper-surface relative isolate flex min-h-screen w-full flex-col overflow-hidden text-[#111827]"
+      className="relative isolate flex min-h-screen w-full flex-col overflow-hidden bg-white text-[#111827]"
       style={{
         fontFamily:
           '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", sans-serif',
@@ -226,42 +199,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenDemo }) => {
           </div>
         </section>
       </main>
-
-      {/* Mobile bottom ~10% sunlit clouds & sky band beneath an organic horizontal hand-torn edge */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none relative mt-auto h-[10.5vh] min-h-[84px] max-h-[112px] w-full shrink-0 overflow-hidden lg:hidden"
-      >
-        <img
-          src={skyCloudsBg}
-          alt=""
-          className="h-full w-full object-cover object-[center_78%] select-none"
-          draggable={false}
-        />
-        <svg
-          className="absolute inset-x-0 -top-px h-7 w-full overflow-visible"
-          viewBox="0 0 800 50"
-          preserveAspectRatio="none"
-        >
-          <defs>
-            <filter id="torn-paper-shadow-h" x="-2%" y="4%" width="104%" height="145%">
-              <feDropShadow
-                dx="0"
-                dy="3"
-                stdDeviation="3"
-                floodColor="#0c2654"
-                floodOpacity="0.20"
-              />
-            </filter>
-          </defs>
-          <path
-            d={TORN_HORIZONTAL_FIBER}
-            fill="#e5e9f0"
-            filter="url(#torn-paper-shadow-h)"
-          />
-          <path d={TORN_HORIZONTAL_PATH} fill="#f7f8fa" />
-        </svg>
-      </div>
 
       {/* Subtle ambient bottom-right cloud cushion anchoring taller desktop viewports */}
       <div
