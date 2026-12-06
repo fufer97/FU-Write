@@ -61,8 +61,8 @@ type GuideStep =
   | 'click_ai_link' // Step 6: Highlight 「AI 关联」 button
   | 'click_generate'; // Step 7: Highlight 「生成文章」 button -> article shown -> guide ends
 
-function findVisibleButtonByText(keyword: string): HTMLElement | null {
-  const buttons = Array.from(document.querySelectorAll<HTMLElement>('button'));
+function findVisibleButtonByText(keyword: string, root: ParentNode = document): HTMLElement | null {
+  const buttons = Array.from(root.querySelectorAll<HTMLElement>('button'));
   return (
     buttons.find((el) => {
       const text = (el.innerText || el.textContent || '').trim();
@@ -452,67 +452,69 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
         const cardRects = findAllCanvasCardRects();
         const card1 = cardRects[0];
         if (canvasRect) {
-          const pad = 20;
-          const availRight = card1 ? canvasRect.right - card1.right - 36 : canvasRect.width * 0.45;
-          const availBelow = card1 ? canvasRect.bottom - card1.bottom - 36 : canvasRect.height * 0.45;
+          // Tighten Step 1 highlight directly to the exact clickable 「双击这里」 pill target
+          const pillW = 112;
+          const pillH = 38;
+          const availRight = card1 ? canvasRect.right - card1.right - 24 : canvasRect.width * 0.45;
+          const availBelow = card1 ? canvasRect.bottom - card1.bottom - 24 : canvasRect.height * 0.45;
 
-          if (card1 && availRight >= 170) {
-            // Dynamically place to the right of Card #1, clamped cleanly inside canvasRect
-            const boxW = Math.max(150, Math.min(280, Math.floor(availRight - pad)));
-            const boxH = Math.max(120, Math.min(170, Math.floor(canvasRect.height - 96)));
-            const left = Math.round(card1.right + 28);
+          if (card1 && availRight >= pillW + 24) {
+            const left = Math.round(
+              Math.min(canvasRect.right - pillW - 16, card1.right + Math.min(56, Math.max(24, (availRight - pillW) / 2)))
+            );
             const top = Math.round(
               Math.max(
                 canvasRect.top + 16,
-                Math.min(canvasRect.bottom - boxH - 16, card1.top)
+                Math.min(canvasRect.bottom - pillH - 16, card1.top + (card1.height - pillH) / 2)
               )
             );
-            setSpotlight({ left, top, width: boxW, height: boxH });
-          } else if (card1 && availBelow >= 130) {
-            // Narrow/non-fullscreen window fallback: place directly below Card #1 inside canvasRect
-            const boxW = Math.max(180, Math.min(Math.round(card1.width), Math.floor(canvasRect.width - 32)));
-            const boxH = Math.max(110, Math.min(160, Math.floor(availBelow - pad)));
+            setSpotlight({ left, top, width: pillW, height: pillH });
+          } else if (card1 && availBelow >= pillH + 28) {
             const left = Math.round(
-              Math.max(canvasRect.left + 16, Math.min(canvasRect.right - boxW - 16, card1.left))
+              Math.max(
+                canvasRect.left + 16,
+                Math.min(canvasRect.right - pillW - 16, card1.left + (card1.width - pillW) / 2)
+              )
             );
-            const top = Math.round(card1.bottom + 24);
-            setSpotlight({ left, top, width: boxW, height: boxH });
+            const top = Math.round(Math.min(canvasRect.bottom - pillH - 16, card1.bottom + 24));
+            setSpotlight({ left, top, width: pillW, height: pillH });
           } else {
-            // Center of available canvas viewport
-            const boxW = Math.max(160, Math.min(280, Math.floor(canvasRect.width * 0.48)));
-            const boxH = Math.max(120, Math.min(168, Math.floor(canvasRect.height * 0.36)));
             setSpotlight({
-              left: Math.round(canvasRect.left + (canvasRect.width - boxW) / 2),
-              top: Math.round(canvasRect.top + (canvasRect.height - boxH) / 2),
-              width: boxW,
-              height: boxH,
+              left: Math.round(canvasRect.left + (canvasRect.width - pillW) / 2),
+              top: Math.round(canvasRect.top + (canvasRect.height - pillH) / 2),
+              width: pillW,
+              height: pillH,
             });
           }
         }
       } else if (step === 'editor_typing') {
         if (editorShell) {
-          setSpotlight(padRect(editorShell.getBoundingClientRect(), 14, vw, vh));
+          setSpotlight(padRect(editorShell.getBoundingClientRect(), 2, vw, vh));
         }
       } else if (step === 'editor_save') {
-        const saveBtn = findVisibleButtonByText('保存');
+        const saveBtn =
+          (editorShell ? findVisibleButtonByText('保存', editorShell) : null) ??
+          findVisibleButtonByText('保存');
         if (saveBtn) {
-          setSpotlight(padRect(saveBtn.getBoundingClientRect(), 10, vw, vh));
+          // 2px pad matches the 2px border-box highlight frame so inner edge hugs exact clickable button bounds
+          setSpotlight(padRect(saveBtn.getBoundingClientRect(), 2, vw, vh));
         }
       } else if (step === 'connect_cards') {
         const cardRects = findAllCanvasCardRects();
         if (cardRects.length >= 2) {
-          const pad = 30;
+          // 10px pad tightly covers the 8px magnetic link anchor dots without excess dead space
+          const pad = 10;
           const left = Math.max(4, Math.floor(Math.min(...cardRects.map((r) => r.left)) - pad));
           const top = Math.max(4, Math.floor(Math.min(...cardRects.map((r) => r.top)) - pad));
           const right = Math.min(vw - 4, Math.ceil(Math.max(...cardRects.map((r) => r.right)) + pad));
           const bottom = Math.min(vh - 4, Math.ceil(Math.max(...cardRects.map((r) => r.bottom)) + pad));
           setSpotlight({ top, left, width: Math.max(48, right - left), height: Math.max(48, bottom - top) });
         } else if (cardRects.length === 1) {
-          setSpotlight(padRect(cardRects[0], 30, vw, vh));
+          setSpotlight(padRect(cardRects[0], 10, vw, vh));
         }
       } else if (step === 'pick_relation') {
         if (relPopover) {
-          setSpotlight(padRect(relPopover.getBoundingClientRect(), 14, vw, vh));
+          setSpotlight(padRect(relPopover.getBoundingClientRect(), 2, vw, vh));
         }
       } else if (step === 'auto_adding') {
         if (canvasRect) {
@@ -521,12 +523,12 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
       } else if (step === 'click_ai_link') {
         const btn = findVisibleButtonByText('AI 关联');
         if (btn) {
-          setSpotlight(padRect(btn.getBoundingClientRect(), 10, vw, vh));
+          setSpotlight(padRect(btn.getBoundingClientRect(), 2, vw, vh));
         }
       } else if (step === 'click_generate') {
         const btn = findVisibleButtonByText('生成文章');
         if (btn) {
-          setSpotlight(padRect(btn.getBoundingClientRect(), 10, vw, vh));
+          setSpotlight(padRect(btn.getBoundingClientRect(), 2, vw, vh));
         }
       }
     };
@@ -588,7 +590,7 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
     },
     pick_relation: {
       num: '3 / 6',
-      text: '点选一个关联词，确认两张卡片的逻辑关系',
+      text: '点选关联词或输入自定义内容，再点击「确定」',
       preferred: 'bottom',
     },
     auto_adding: {
@@ -611,6 +613,11 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
   const meta = stepMeta[step];
   const tipPos = computeTooltipPosition(spotlight, vw, vh, tipSize.w, tipSize.h, meta.preferred);
   const dimBg = 'rgba(15, 23, 42, 0.42)';
+
+  const frameRadiusClass =
+    step === 'dblclick_canvas' || step === 'editor_save' || step === 'click_ai_link' || step === 'click_generate'
+      ? 'rounded-xl'
+      : 'rounded-2xl';
 
   return (
     <>
@@ -642,31 +649,31 @@ export const OnboardingGuide: React.FC<OnboardingGuideProps> = ({
         }}
       />
 
-      {/* Crisp Non-Blocking Highlight Frame around Target Cutout */}
+      {/* Crisp Non-Blocking Highlight Frame tightly hugging Target Cutout */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed z-40 rounded-2xl"
+        className={`pointer-events-none fixed z-40 ${frameRadiusClass}`}
         style={{
           top: spotlight.top,
           left: spotlight.left,
           width: spotlight.width,
           height: spotlight.height,
           border: '2px solid var(--accent)',
-          boxShadow: '0 0 0 4px rgba(15, 118, 110, 0.16)',
+          boxShadow: '0 0 0 2px rgba(15, 118, 110, 0.16)',
         }}
       >
         {step === 'dblclick_canvas' && (
           <div className="pointer-events-none relative h-full w-full">
             <span
-              className="guide-ripple-ring absolute left-1/2 top-1/2 h-10 w-10 rounded-full border-2"
+              className="guide-ripple-ring absolute left-1/2 top-1/2 h-9 w-24 rounded-xl border-2"
               style={{ borderColor: 'var(--accent)' }}
             />
             <span
-              className="guide-ripple-ring absolute left-1/2 top-1/2 h-10 w-10 rounded-full border-2"
+              className="guide-ripple-ring absolute left-1/2 top-1/2 h-9 w-24 rounded-xl border-2"
               style={{ borderColor: 'var(--accent)', animationDelay: '0.45s' }}
             />
             <span
-              className="absolute left-1/2 top-1/2 inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium shadow-sm"
+              className="absolute inset-[2px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] text-xs font-medium shadow-sm"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
             >
               <MousePointerClick className="h-3.5 w-3.5" />

@@ -458,8 +458,9 @@ describe('Phase 2 Upgrades: Clear All Links, Empty Order Link, Icon Tags & 3-Tie
     });
   });
 
-  it('offers concise 空 pill in RelationWordPopover without parenthetical hints', () => {
+  it('single-click selects preset and uses single global 确定 button; hides presets when custom input is entered', async () => {
     const onSelect = vi.fn(async () => {});
+    const onClose = vi.fn();
     render(
       <RelationWordPopover
         link={makeLink('LK-E', 'TP-1', 'CP-1', 'CP-2', '', 'CONFIRMED')}
@@ -468,14 +469,35 @@ describe('Phase 2 Upgrades: Clear All Links, Empty Order Link, Icon Tags & 3-Tie
         relWords={makeBaseBootstrap().rel_words}
         soundEnabled={false}
         onSelect={onSelect}
-        onClose={vi.fn()}
+        onClose={onClose}
       />
     );
     const emptyBtn = screen.getByRole('button', { name: '空' });
-    expect(emptyBtn).toBeInTheDocument();
+    const furtherBtn = screen.getByRole('button', { name: '进一步' });
+    const confirmBtn = screen.getByRole('button', { name: '确定' });
+    expect(emptyBtn).toHaveAttribute('aria-pressed', 'true');
     expect(document.body.textContent ?? '').not.toContain('仅表顺序');
-    fireEvent.click(emptyBtn);
-    expect(onSelect).toHaveBeenCalledWith('', false);
+
+    // Single-click selects preset immediately without closing
+    fireEvent.click(furtherBtn);
+    expect(furtherBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // Clicking global 确定 commits selected preset
+    fireEvent.click(confirmBtn);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith('进一步', false));
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Entering custom text automatically hides presets and global 确定 submits custom text
+    onSelect.mockClear();
+    onClose.mockClear();
+    const customInput = screen.getByPlaceholderText('自定义（1~12 字）');
+    fireEvent.change(customInput, { target: { value: '顺势推导' } });
+    expect(screen.queryByRole('button', { name: '进一步' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '空' })).not.toBeInTheDocument();
+    fireEvent.click(confirmBtn);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledWith('顺势推导', true));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('hides # on UI tag chips, appends #tags to Source/Copy/Export, shows new 3-tier labels & renders indented MD blocks', async () => {

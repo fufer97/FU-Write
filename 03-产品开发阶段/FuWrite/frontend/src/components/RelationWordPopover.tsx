@@ -14,8 +14,9 @@ interface RelationWordPopoverProps {
 
 /**
  * F003/F004 Relation Word Popover:
- * Automatically opens at link midpoint after manual link creation or via click/right-click.
- * Displays preset RelWords + custom 1~12 char input at bottom (does NOT pollute preset library).
+ * - Single-click any preset option above to select it immediately (no double-click needed)
+ * - Typing into the custom input automatically hides preset options above (clearing brings them back)
+ * - Single global「确定」button confirms either the custom input or the selected preset option
  */
 export const RelationWordPopover: React.FC<RelationWordPopoverProps> = ({
   link,
@@ -26,10 +27,18 @@ export const RelationWordPopover: React.FC<RelationWordPopoverProps> = ({
   onSelect,
   onClose,
 }) => {
-  const [customDraft, setCustomDraft] = useState(link.is_custom_word ? link.relation_label : '');
+  const [selectedPreset, setSelectedPreset] = useState<string>(
+    link.is_custom_word ? '' : link.relation_label
+  );
+  const [customDraft, setCustomDraft] = useState<string>(
+    link.is_custom_word ? link.relation_label : ''
+  );
   const [shaking, setShaking] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const hasCustomInput = customDraft.length > 0;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -39,24 +48,45 @@ export const RelationWordPopover: React.FC<RelationWordPopoverProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const submitCustom = async (e: React.FormEvent) => {
+  const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = customDraft.trim();
-    const len = [...trimmed].length;
-    if (len < 1 || len > 12) {
-      setErrorMsg('长度须为 1~12 字');
-      setShaking(true);
-      playSound('shake', soundEnabled);
-      window.setTimeout(() => setShaking(false), 260);
+    if (submitting) return;
+
+    if (hasCustomInput) {
+      const trimmed = customDraft.trim();
+      const len = [...trimmed].length;
+      if (len < 1 || len > 12) {
+        setErrorMsg('长度须为 1~12 字');
+        setShaking(true);
+        playSound('shake', soundEnabled);
+        window.setTimeout(() => setShaking(false), 260);
+        return;
+      }
+      setSubmitting(true);
+      try {
+        await onSelect(trimmed, true);
+        onClose();
+      } catch {
+        setShaking(true);
+        playSound('shake', soundEnabled);
+        window.setTimeout(() => setShaking(false), 260);
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
+
+    // Confirm currently selected preset option (including '' for 「空」)
+    setSubmitting(true);
     try {
-      await onSelect(trimmed, true);
+      await onSelect(selectedPreset, false);
       onClose();
     } catch {
       setShaking(true);
       playSound('shake', soundEnabled);
       window.setTimeout(() => setShaking(false), 260);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -68,48 +98,56 @@ export const RelationWordPopover: React.FC<RelationWordPopoverProps> = ({
         borderColor: 'var(--border-strong)',
         boxShadow: 'var(--shadow-float)',
       }}
-      className={`glass-surface anim-pop-in pointer-events-auto absolute z-40 w-[204px] -translate-x-1/2 translate-y-2 rounded-[14px] border p-2 ${shaking ? 'anim-shake' : ''}`}
+      className={`glass-surface anim-pop-in pointer-events-auto absolute z-40 w-[212px] -translate-x-1/2 translate-y-2 rounded-[14px] border p-2 ${shaking ? 'anim-shake' : ''}`}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="flex flex-wrap gap-1">
-        <button
-          type="button"
-          onClick={async () => {
-            await onSelect('', false);
-            onClose();
-          }}
-          className="cursor-pointer whitespace-nowrap shrink-0 rounded-full px-2.5 py-1 text-[11.5px] transition-colors"
-          style={{
-            backgroundColor: link.relation_label === '' ? 'var(--accent)' : 'var(--bg-input)',
-            color: link.relation_label === '' ? 'var(--text-on-accent)' : 'var(--text-primary)',
-          }}
-        >
-          空
-        </button>
-        {relWords.map((w) => {
-          const active = link.relation_label === w.label;
-          return (
-            <button
-              key={w.word_id}
-              type="button"
-              onClick={async () => {
-                await onSelect(w.label, false);
-                onClose();
-              }}
-              className="cursor-pointer whitespace-nowrap shrink-0 rounded-full px-2.5 py-1 text-[11.5px] transition-colors"
-              style={{
-                backgroundColor: active ? 'var(--accent)' : 'var(--bg-input)',
-                color: active ? 'var(--text-on-accent)' : 'var(--text-primary)',
-              }}
-            >
-              {w.label}
-            </button>
-          );
-        })}
-      </div>
+      {/* Preset options: automatically hide when user types custom content */}
+      {!hasCustomInput && (
+        <div className="mb-2 flex flex-wrap gap-1 border-b pb-2" style={{ borderColor: 'var(--border-hairline)' }}>
+          <button
+            type="button"
+            aria-pressed={selectedPreset === ''}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              setSelectedPreset('');
+              setErrorMsg(null);
+            }}
+            className="cursor-pointer whitespace-nowrap shrink-0 rounded-full px-2.5 py-1 text-[11.5px] transition-colors"
+            style={{
+              backgroundColor: selectedPreset === '' ? 'var(--accent)' : 'var(--bg-input)',
+              color: selectedPreset === '' ? 'var(--text-on-accent)' : 'var(--text-primary)',
+            }}
+          >
+            空
+          </button>
+          {relWords.map((w) => {
+            const active = selectedPreset === w.label;
+            return (
+              <button
+                key={w.word_id}
+                type="button"
+                aria-pressed={active}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  setSelectedPreset(w.label);
+                  setErrorMsg(null);
+                }}
+                className="cursor-pointer whitespace-nowrap shrink-0 rounded-full px-2.5 py-1 text-[11.5px] transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--accent)' : 'var(--bg-input)',
+                  color: active ? 'var(--text-on-accent)' : 'var(--text-primary)',
+                }}
+              >
+                {w.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      <form onSubmit={submitCustom} className="mt-2 flex items-center gap-1 border-t pt-2" style={{ borderColor: 'var(--border-hairline)' }}>
+      {/* Custom input + single global 「确定」 confirm button */}
+      <form onSubmit={handleConfirm} className="flex items-center gap-1">
         <input
           ref={inputRef}
           type="text"
@@ -124,7 +162,9 @@ export const RelationWordPopover: React.FC<RelationWordPopoverProps> = ({
         />
         <button
           type="submit"
-          className="cursor-pointer whitespace-nowrap shrink-0 rounded-lg px-2 py-1 text-[11px] font-medium"
+          disabled={submitting}
+          onMouseDown={(e) => e.stopPropagation()}
+          className="cursor-pointer whitespace-nowrap shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium disabled:opacity-60"
           style={{ backgroundColor: 'var(--accent)', color: 'var(--text-on-accent)' }}
         >
           确定
