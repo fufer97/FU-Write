@@ -395,6 +395,8 @@ select:focus-visible,
 }
 
 .guide-ripple-ring {
+  transform: translate(-50%, -50%) scale(0.7);
+  opacity: 0;
   animation: guideDoubleClickRipple 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
